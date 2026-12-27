@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""PX4 v1.18 / Gazebo X500 / ROS 2 Humble. For a single SITL instance.
+"""PX4 v1.18 / Gazebo X500 / ROS 2 Humble. 단일 SITL 실습 전용.
 
-The default run and --check are read-only. Each flight computes a new
-setpoint from the current position. Use only with a simulator isolated from real flight controllers.
+기본 실행과 --check는 읽기 전용이다. 매번 현재 위치에서 목표점을 새로
+계산한다. 실제 비행제어기가 연결된 환경에서는 사용하지 않는다.
 """
 import argparse
 import math
@@ -26,18 +26,18 @@ def require(ok, reason):
 
 
 def check_simulator():
-    require(COMMANDER.is_file(), f"Check the SITL executable at {COMMANDER}.")
+    require(COMMANDER.is_file(), f"SITL 실행 파일을 확인해 줘. {COMMANDER}")
     models = subprocess.check_output(
         ["gz", "model", "--list"], text=True, timeout=10,
         stderr=subprocess.DEVNULL)
-    require("x500_0" in models.split(), "Could not find x500_0 in Gazebo.")
+    require("x500_0" in models.split(), "Gazebo에서 x500_0을 찾지 못했어.")
     print("Gazebo model = x500_0")
 
 
 def target_from(p):
-    # In NED, z decreases as the aircraft climbs. Use the position from this run.
-    require(p.xy_valid and p.z_valid, "The position estimate is invalid.")
-    require(all(math.isfinite(v) for v in (p.x, p.y, p.z)), "The position contains a nonfinite coordinate.")
+    # NED 좌표계에서 상승하면 z가 감소한다. 이전 실행의 좌표는 재사용하지 않는다.
+    require(p.xy_valid and p.z_valid, "위치 추정값이 유효하지 않아.")
+    require(all(math.isfinite(v) for v in (p.x, p.y, p.z)), "좌표에 유한하지 않은 값이 있어.")
     return [float(p.x), float(p.y), float(p.z - HEIGHT)]
 
 
@@ -68,26 +68,25 @@ class X500:
         now = time.monotonic()
         for key, limit in (("status", 2.5), ("land", 3.0), ("pos", 1.0)):
             require(key in self.seen and now - self.seen[key] < limit,
-                    f"No recent data on {self.topics[key][0]}.")
+                    f"최신 데이터가 없어. {self.topics[key][0]}")
         s, p = self.data["status"], self.data["pos"]
-        require((s.system_id, s.component_id) == (1, 1), "Expected PX4 system/component ID 1/1.")
-        require(allow_failsafe or not s.failsafe, "PX4 is in failsafe.")
+        require((s.system_id, s.component_id) == (1, 1), "예상한 PX4 ID 1/1과 달라.")
+        require(allow_failsafe or not s.failsafe, "PX4가 failsafe 상태야.")
         return s, self.data["land"].landed, p
 
     def check(self):
         self.spin(3.0)
         for topic, _ in self.topics.values():
-            require(self.node.count_publishers(topic) == 1, f"Expected one publisher on {topic}.")
+            require(self.node.count_publishers(topic) == 1, f"송신기 수가 1이 아니야. {topic}")
         for name in INPUTS:
             topic = "/fmu/in/" + name
-            require(self.node.count_publishers(topic) == 0, f"A control node is already publishing on {topic}.")
-            require(self.node.count_subscribers(topic) == 1, f"Expected one subscriber on {topic}.")
+            require(self.node.count_publishers(topic) == 0, f"기존 제어 노드가 실행 중이야. {topic}")
+            require(self.node.count_subscribers(topic) == 1, f"구독자 수가 1이 아니야. {topic}")
         s, landed, p = self.read()
         print(f"ID = 1/1  nav_state = {s.nav_state}  arming_state = {s.arming_state}")
         print(f"landed = {landed}  failsafe = {s.failsafe}  preflight = {s.pre_flight_checks_pass}")
-        require(s.arming_state == DISARMED and landed, "The vehicle must be landed and disarmed.")
-        require(s.nav_state == HOLD, "Switch to Hold before running the preflight check.")
-        require(s.pre_flight_checks_pass, "PX4 preflight failed. Check QGroundControl.")
+        require(s.arming_state == DISARMED and landed, "시동이 꺼진 지상 상태에서만 진행해.")
+        require(s.nav_state == HOLD and s.pre_flight_checks_pass, "Hold와 PX4 비행 전 점검을 확인해.")
         self.goal = target_from(p)
         self.resets = (p.xy_reset_counter, p.z_reset_counter)
         print(f"Start NED (m)  = [{p.x:.3f}, {p.y:.3f}, {p.z:.3f}]")
@@ -96,12 +95,12 @@ class X500:
 
     def pulse(self, position=False):
         s, _, p = self.read()
-        require(p.xy_valid and p.z_valid, "Position estimation stopped")
-        require(self.resets == (p.xy_reset_counter, p.z_reset_counter), "Position reference changed")
+        require(p.xy_valid and p.z_valid, "위치 추정 중단")
+        require(self.resets == (p.xy_reset_counter, p.z_reset_counter), "위치 기준점 변경")
         stamp = self.node.get_clock().now().nanoseconds // 1000
         self.control.publish(self.msg.OffboardControlMode(timestamp=stamp, position=True))
         if position:
-            require(s.nav_state == OFFBOARD, "PX4 left Offboard mode")
+            require(s.nav_state == OFFBOARD, "Offboard 모드 이탈")
             sp = self.msg.TrajectorySetpoint()
             sp.timestamp = stamp
             sp.position = self.goal
@@ -129,12 +128,12 @@ class X500:
             now = time.monotonic()
             height = self.goal[2] + HEIGHT - p.z
             offset = math.hypot(p.x - self.goal[0], p.y - self.goal[1])
-            require(offset < 1.0 and -0.5 < height < HEIGHT + 1.0, "The vehicle left the flight bounds.")
+            require(offset < 1.0 and -0.5 < height < HEIGHT + 1.0, "비행 범위를 벗어났어.")
             if now >= report:
                 print(f"Rise = {height:.2f} m  XY offset = {offset:.2f} m", flush=True)
                 report = now + 0.5
             if s.arming_state != ARMED:
-                require(now - start < 3.0, "Could not confirm arming.")
+                require(now - start < 3.0, "시동 상태를 확인하지 못했어.")
                 continue
             if not landed and abs(height - HEIGHT) <= 0.20 and offset <= 0.35:
                 stable = stable or now
@@ -143,27 +142,13 @@ class X500:
                     return
             else:
                 stable = None
-        raise RuntimeError("Could not confirm a hover within the time limit.")
-
-    def restore_hold(self):
-        status, landed, _ = self.read(allow_failsafe=True)
-        require(landed and status.arming_state == DISARMED, "Hold can be restored after landing and disarming.")
-        if status.nav_state != HOLD:
-            subprocess.run([str(COMMANDER), "mode", "auto:loiter"], timeout=3, check=True)
-            until = time.monotonic() + 4.0
-            while time.monotonic() < until:
-                self.spin(0.2)
-                status, landed, _ = self.read(allow_failsafe=True)
-                if landed and status.arming_state == DISARMED and status.nav_state == HOLD:
-                    break
-            else:
-                raise RuntimeError("Could not confirm Hold after landing.")
-        print("Hold restored", flush=True)
+        raise RuntimeError("제한 시간 내에 호버링을 확인하지 못했어.")
 
     def recover(self, arm_requested):
-        # Local SITL commands keep the landing and Hold requests on the simulator.
+        # 실제 기체로 시동/착륙을 전송하지 않도록 로컬 SITL 명령만 사용한다.
         if not arm_requested:
-            self.restore_hold()
+            self.mode(4, 3)
+            self.spin(1.5)
             return
         print("SITL landing requested", flush=True)
         subprocess.run([str(COMMANDER), "land"], timeout=3, check=False)
@@ -172,11 +157,10 @@ class X500:
         while time.monotonic() < until:
             s, landed, _ = self.read(allow_failsafe=True)
             if landed and s.arming_state == DISARMED:
-                print("Landed and disarmed", flush=True)
-                self.restore_hold()
+                print("Landed and disarmed")
                 return
             self.spin(0.2)
-        raise RuntimeError("Could not confirm landing and disarming. Check the PX4 console.")
+        raise RuntimeError("착륙 및 시동 해제 미확인. PX4 콘솔에서 상태를 확인해.")
 
     def fly_sitl(self):
         create = self.node.create_publisher
@@ -186,7 +170,7 @@ class X500:
         for _ in range(45):
             self.pulse()
         require(all(pub.get_subscription_count() == 1 for pub in
-                    (self.control, self.setpoints, self.commands)), "Check the PX4 connection counts.")
+                    (self.control, self.setpoints, self.commands)), "PX4 연결 수를 확인해.")
         arm_requested = False
         try:
             self.mode(6)
@@ -198,7 +182,7 @@ class X500:
                 self.pulse(position=True)
             s, landed, _ = self.read()
             require(s.nav_state == OFFBOARD and landed and s.arming_state == DISARMED
-                    and s.pre_flight_checks_pass, "Arming conditions were not met")
+                    and s.pre_flight_checks_pass, "시동 전 조건 미충족")
             arm_requested = True
             subprocess.run([str(COMMANDER), "arm"], check=True, timeout=2)
             self.track()
@@ -209,8 +193,8 @@ class X500:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="Check status and the relative setpoint (default)")
-    mode.add_argument("--fly-sitl", action="store_true", help="Run the 2 m hover exercise on one Gazebo X500")
+    mode.add_argument("--check", action="store_true", help="상태와 상대 목표점만 확인 (기본)")
+    mode.add_argument("--fly-sitl", action="store_true", help="단일 Gazebo X500에서만 2 m 비행 실습")
     args = parser.parse_args()
     check_simulator()
     global rclpy

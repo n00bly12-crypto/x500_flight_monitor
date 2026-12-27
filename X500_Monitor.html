@@ -1,279 +1,163 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="x500-version" content="0.12.0">
+<meta name="x500-version" content="0.10.0">
 <meta name="x500-launch-token" content="<!-- launch-token -->">
-<title>X500 · PX4 Flight Monitor</title>
+<title>X500 · PX4 비행 모니터</title>
 <style>
-@font-face {
-  font-family: "D2Coding";
-  src: local("D2Coding"), local("D2Coding Regular");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "D2Coding";
-  src: local("D2Coding Bold"), local("D2Coding-Bold");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-:root {
-  color-scheme: light;
-  --font: "D2Coding", monospace;
-  --ink: #202020;
-  --muted: #565656;
-  --border: #ccc;
-  --track: #284e65;
-  --target: #316548;
-  --compare: #83512f;
-}
-* { box-sizing: border-box }
-body { margin: 0; color: var(--ink); background: #fff; font: 15px/1.5 var(--font); font-variant-numeric: tabular-nums }
-main { width: min(100% - 2rem, 1060px); margin: 1.65rem auto 2rem }
-h1, h2, h3, p, pre { margin: 0 }
-h1 { font-size: 1.8rem; line-height: 1.2 }
-h2 { font-size: 1.1rem; line-height: 1.35 }
-h3 { font-size: .95rem }
-small, .sub, .caption, footer { color: var(--muted); font-size: .85rem }
-.sub { margin: .25rem 0 .75rem; overflow-wrap: anywhere }
-header { padding-bottom: 1rem; border-bottom: 1px solid var(--border) }
-.tools, .seg, .row, .launch-controls, .argument-controls, .transport, .telemetry-actions, .legend {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  flex-wrap: wrap;
-}
-.row { justify-content: space-between }
-button, select, input, summary { font: inherit }
-button, select { color: inherit; background: #fff; border: 1px solid #888; border-radius: 2px; padding: .25rem .55rem; cursor: pointer }
-button:hover:enabled, select:hover:enabled, summary:hover { background: #f0f0f0 }
-button:disabled, select:disabled { color: #6a6a6a; border-color: #bdbdbd; cursor: default }
-button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #222; outline-offset: 2px }
-.seg { gap: .35rem; padding-right: .4rem; border-right: 1px solid var(--border) }
-.seg button { border-color: transparent; text-decoration: underline }
-.seg button.on { font-weight: 700; text-decoration: none; border-bottom-color: #333 }
-.launch { padding: 1rem 0 }
-.launch h2 { margin-bottom: .5rem }
-#launch:enabled { font-weight: 700; border-color: #444 }
-#flight-name { overflow-wrap: anywhere }
-#flight-args { padding: .25rem .45rem; border: 1px solid #888; width: min(16rem, 100%) }
-#launch-status, .launch-arguments, #flight-console { display: block; margin-top: .5rem }
-summary { cursor: pointer }
-.argument-controls { margin-top: .35rem }
-#flight-output {
-  margin-top: .35rem;
-  padding-left: .75rem;
-  border-left: 1px solid var(--border);
-  max-height: 180px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: .88rem/1.45 var(--font);
-}
-.flight-phase { margin-top: .8rem; padding: .55rem .75rem; border-left: 3px solid #888 }
-#phase-current { margin-bottom: .5rem }
-#phase-detail { display: block; color: var(--muted); font-size: .85rem }
-#phase-history {
-  margin: .5rem 0;
-  padding: 0;
-  overflow: auto;
-  max-height: 12rem;
-  list-style: none;
-  font-size: .85rem;
-}
-#phase-history li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: .15rem 0 }
-#phase-history time { color: var(--muted) }
-#notice { margin: 0 0 1rem; padding-left: .65rem; border-left: 2px solid #888; font-size: .9rem }
-.views {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-  gap: .8rem 1.5rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--border);
-}
-.visual { min-width: 0 }
-.head { padding-bottom: .35rem }
-.badge { color: var(--muted); font-size: .85rem }
-.scene { width: 100%; height: clamp(205px,27vh,270px); display: block; border: 1px solid #ddd }
-#space { cursor: grab; touch-action: none }
-#space:active { cursor: grabbing }
-.caption { display: flex; justify-content: space-between; gap: .5rem; padding-top: .3rem }
-#eval { grid-column: 1/-1; padding-top: .4rem }
-#eval summary { width: fit-content }
-#eval summary .badge { margin-left: .5rem }
-.eval-details { display: grid; grid-template-columns: minmax(10rem,1fr) minmax(12rem,2fr); gap: .75rem 1.2rem; margin-top: .6rem }
-#dial { font-size: 1.4rem; font-weight: 700 }
-#dial small { font-weight: 400 }
-.track { height: 4px; background: #e4e4e4; margin-top: .25rem }
-#fill { height: 100%; background: var(--target) }
-.check { display: flex; justify-content: space-between; gap: .5rem; font-size: .9rem }
-.notes { grid-column: 1/-1; color: var(--muted); font-size: .85rem }
-.timeline { --metric-width: 11rem; padding-top: .85rem; border-top: 1px solid var(--border) }
-.telemetry-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; margin-bottom: .7rem }
-.telemetry-actions { gap: .35rem 1rem }
-.hover-switch, .air-time { display: flex; align-items: baseline; gap: .35rem; font-size: .85rem }
-.hover-switch input { accent-color: #555 }
-.air-time .metric-reading { font-size: 1rem }
-.metric-reading { display: block; font-size: 1.55rem; line-height: 1.25; white-space: nowrap }
-.metric-reading small { font-weight: 400; margin-left: .15rem }
-.chart { display: grid; grid-template-columns: var(--metric-width) minmax(0,1fr); align-items: center; min-width: 0; border-top: 1px solid #ddd }
-.chart-metric { min-width: 0; padding: .65rem .75rem .65rem 0 }
-.chart-metric h3 { margin-bottom: .2rem }
-.chart-metric .metric-detail { display: block; margin-top: .3rem }
-.legend { font-size: .78rem; color: var(--muted); gap: .15rem .65rem; margin-top: .35rem }
-.legend span:before { display: inline-block; content: ""; width: .85rem; border-top: 2px solid var(--track); vertical-align: middle; margin-right: .25rem }
-.legend .ref:before { border-top: 2px dashed var(--target) }
-.legend .saved:before { border-color: var(--compare) }
-.plot { width: 100%; height: 146px; display: block; cursor: crosshair; touch-action: none }
-.axis-title { text-align: center; padding-left: var(--metric-width); margin: .15rem 0 .6rem }
-#scrub { display: block; width: 100%; margin: 0 0 .65rem; accent-color: #555; cursor: pointer }
-.time { color: var(--muted); white-space: nowrap }
-.time b { color: var(--ink) }
-.spacer { flex: 1 }
-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; margin-top: 1.2rem; padding-top: .6rem; border-top: 1px solid var(--border) }
-[hidden] { display: none !important }
-@media (max-width: 680px) {
-  main { width: calc(100% - 1.5rem); margin: 1rem auto }
-  .views, .eval-details { grid-template-columns: minmax(0,1fr) }
-  .scene { height: 220px }
-  .timeline { --metric-width: 0px }
-  .chart { grid-template-columns: minmax(0,1fr) }
-  .chart-metric { padding: .45rem 0 0 }
-  .plot { height: 138px }
-  .spacer { display: none }
-}
+:root{color-scheme:dark;--bg:#090f18;--card:#111b29;--border:#243347;--muted:#98abc2;--blue:#59b6ff;--green:#52deb7;--orange:#ffad63;--mono:Consolas,'Courier New',monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#ebf3ff;font:14px 'Segoe UI','Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums}main{width:96%;max-width:1500px;margin:auto;padding:20px 0}
+h1,h2,p{margin:0}h1{font-size:20px;letter-spacing:-.6px}h2{font-size:15px;letter-spacing:-.35px}
+header,.row,.group,button,.legend,.tools,.transport{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}header{margin-bottom:18px;flex-wrap:wrap}
+small,.sub,footer{color:var(--muted);font-size:12px}.sub{margin-top:4px}
+button,select,.seg{border-radius:7px;background:#192639;border:1px solid #31445d;color:#dce8fa;font:600 13px inherit;font-family:inherit;cursor:pointer;white-space:nowrap;padding:8px 12px;justify-content:center;gap:6px}
+button:hover,select:hover{background:#263950}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue)}
+button:disabled{opacity:.45;cursor:default}.seg{display:flex;gap:2px;background:#0a121e;padding:3px;border:1px solid var(--border)}.seg button{font-size:12px;color:#9fb2c9;border:none;background:none;padding:6px 12px}.seg button.on{color:#d9f0ff;background:#1e4063}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:14px;padding:16px 0}
+.stat{padding:0 20px;position:relative;min-width:0}.stat+.stat{border-left:1px solid var(--border)}
+.stat span{font-size:13px;color:#b8c9dd}.stat strong{display:block;font:600 29px var(--mono);letter-spacing:-1px;margin:6px 0 0}
+.stat small{font:14px var(--mono);letter-spacing:0}.stat canvas{position:absolute;right:6%;top:22%;width:32%;height:58%}
+.views{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px;margin-bottom:14px}.views.general{grid-template-columns:1.5fr 1fr}
+.visual{display:flex;flex-direction:column;min-width:0;position:relative}
+.visual:first-child{background:radial-gradient(ellipse at 48% 46%,#182f49 0%,#101c2c 68%)}
+.head{padding:16px 18px 0;min-height:38px}
+.badge{color:#82c9ff;font-size:12px;background:#173553;padding:4px 9px;border-radius:6px}
+.scene{width:100%;height:clamp(252px,32vh,392px);display:block;flex:auto;min-height:0}
+#space{cursor:grab;touch-action:none}#space:active{cursor:grabbing}
+.caption{padding:5px 16px 14px;min-height:34px;display:flex;justify-content:space-between;color:var(--muted);font-size:12px;gap:6px}
+.mono{font-family:var(--mono)}.green{color:var(--green)}.blue{color:var(--blue)}.orange{color:var(--orange)}
+#eval{padding:17px 19px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+#dial{font:600 32px var(--mono);letter-spacing:-1.2px}#dial small{font-size:16px;font-weight:400;letter-spacing:0}
+.track{height:7px;background:#26354a;border-radius:6px;overflow:hidden;margin-top:9px}#fill{height:100%;background:var(--green)}
+.check{display:flex;justify-content:space-between;align-items:center;margin:10px 0;gap:6px;color:#b6c6dc;font-size:13px}.check strong{font:600 15px var(--mono)}
+.notes{border-top:1px solid var(--border);padding-top:10px;line-height:1.65;font-size:12px;color:#a7bad0}
+.plot{width:100%;display:block;height:clamp(152px,19vh,226px);touch-action:none;cursor:crosshair}
+.chart{min-width:0;margin-top:12px}.chart+.chart{border-top:1px solid var(--border);padding-top:12px}
+.chart h3{font-size:13px;margin:0}.chart .row{min-height:22px}.axis-title{text-align:center;margin:-2px 0 10px}
+.launch{padding:12px 15px;margin-bottom:14px}.launch-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.launch-options{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.launch-options button[aria-pressed=true]{background:#1e4063;border-color:#4a80af}
+.launch input[type=text]{background:#0a121e;border:1px solid var(--border);border-radius:7px;padding:8px;color:inherit;max-width:100%;width:182px}
+#flight-name{overflow-wrap:anywhere}#launch{background:#6bbfff;color:#0a1826;border-color:transparent}
+#launch-status{display:block;margin-top:7px;line-height:1.5}#flight-console{margin-top:8px}
+#flight-console pre{max-height:130px;overflow:auto;margin:6px 0 0;color:#cbd9e8;white-space:pre-wrap;overflow-wrap:anywhere}
+.hover-switch{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+.timeline{padding:13px 18px 14px}.timeline .row{flex-wrap:wrap}.legend{font-size:12px;gap:16px;color:#bdcce0;flex-wrap:wrap}.legend span:before{display:inline-block;content:"";width:15px;border-top:2px solid var(--blue);vertical-align:middle;margin-right:6px}.legend .ref:before{border-top:2px dashed var(--green)}.legend .saved:before{border-color:var(--orange)}
+#scrub{display:block;width:100%;height:12px;margin:0 0 12px;accent-color:#61b9ff;cursor:pointer}
+.transport{flex-wrap:wrap;gap:8px}#play{background:#6bbfff;color:#0a1826;border-color:transparent;min-width:80px;font-weight:700}
+.time{min-width:126px;font:14px var(--mono);color:#a0b3cb}.time b{color:white}select{padding:7px 8px}.spacer{flex:1}svg{display:block;flex:none}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 3px;line-height:1.6}
+#notice{padding:12px 16px;border:1px solid #465572;border-radius:9px;background:#192738;margin-bottom:14px;line-height:1.7}#notice code{color:#aadaff}
+[hidden]{display:none!important}
+@media(max-width:1120px){.views{grid-template-columns:1.25fr 1fr 1fr}.stat canvas{width:23%}.stat{padding:0 14px}.stat strong{font-size:25px}#eval{padding:14px}.caption{font-size:11px}.timeline{padding:12px}}
+@media(max-width:940px){.views{grid-template-columns:1.15fr 1fr}#eval{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:24px}#eval .row{grid-column:1/-1}.notes{grid-column:1/-1}.stat canvas{display:none}.stat strong{font-size:22px}.scene{height:300px}}
+@media(max-width:650px){main{padding:14px 0;width:94%}.views{display:flex;flex-direction:column}.stats{grid-template-columns:1fr 1fr;row-gap:16px}.stat:nth-child(3){border:none}.stat strong{font-size:21px}.tools{width:100%;justify-content:space-between;gap:4px}.stats,.views{margin-bottom:10px}.views{gap:10px}.scene{height:276px}#eval{display:flex;align-items:stretch}.legend{gap:10px}.transport{gap:6px}.spacer{width:100%;flex:none}button{padding:8px}.seg button{padding:6px 9px}.plot{height:164px}.time{min-width:auto;font-size:12px}.stat small{font-size:12px}#play{min-width:68px}.caption{font-size:12px}}
 </style>
 <main>
 <header>
-<h1>X500 Flight Monitor</h1>
-<div class="sub" id="source"></div>
+<div class="group">
+<svg width="42" height="42" viewBox="0 0 44 44" fill="none" stroke="#78c6ff" stroke-width="2"><rect width="44" height="44" rx="12" fill="#133250" stroke="none"/><path d="M13 13L31 31M13 31L31 13" stroke-width="3.2"/><circle cx="13" cy="13" r="5"/><circle cx="31" cy="13" r="5"/><circle cx="13" cy="31" r="5"/><circle cx="31" cy="31" r="5"/><rect x="18" y="16" width="8" height="12" rx="3" fill="#c8eaff"/></svg>
+<div><h1>X500 비행 모니터</h1><div class="sub" id="source"></div></div>
+</div>
 <div class="tools">
-<div class="seg"><button id="replay" class="on">Replay</button><button id="live">Live</button></div>
-<button id="open">Open Log</button>
+<div class="seg"><button id="replay" class="on">기록 재생</button><button id="live">실시간</button></div>
+<button id="open"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M2 16V4h6l2 2h7v3M2 16l3-7h14l-3 7Z"/></svg>기록 열기</button>
 <input id="file" type="file" accept=".json" hidden>
-<button id="save" title="Save the current flight log as JSON">Export Log</button>
-<button id="download-html">Download HTML</button>
+<button id="save" title="현재 비행 데이터를 JSON 파일로 저장">내보내기</button>
 </div>
 </header>
-<section class="launch" aria-labelledby="flight-script-title">
-<h2 id="flight-script-title">Flight Script</h2>
+<section class="launch panel" aria-label="SITL 비행 코드 실행">
 <div class="launch-controls">
+<label for="flight-file">비행 코드</label>
 <input id="flight-file" type="file" accept=".py" hidden>
-<button id="choose-flight" type="button">Choose Python File</button>
-<span id="flight-name" hidden></span>
-<button id="launch" type="button" disabled>Run Script</button>
-<button id="check-mode" type="button" hidden disabled>Preflight Check</button>
+<button id="choose-flight">Python 파일 선택</button>
+<span id="flight-name" class="mono" hidden></span>
+<input id="flight-args" type="text" aria-label="실행 인자 (선택)" placeholder="실행 인자 (선택)" maxlength="500">
+<button id="launch" disabled>비행 시작</button>
 </div>
-<details id="advanced-options" class="launch-arguments" hidden>
-<summary>Advanced Arguments</summary>
-<div class="argument-controls">
-<input id="flight-args" type="text" aria-label="Python arguments" placeholder="Python arguments" maxlength="500">
-<button id="run-with-args" type="button" disabled>Run with Arguments</button>
+<div id="hover-options" class="launch-options" aria-label="호버링 실행 모드" hidden>
+<button id="check-mode" aria-pressed="true">사전 점검</button>
+<button id="sitl-mode" aria-pressed="false">시뮬레이션 비행</button>
 </div>
-</details>
 <small id="launch-status" role="status"></small>
-<details id="flight-console" hidden><summary>Execution Output</summary><pre id="flight-output"></pre></details>
-<section class="flight-phase" aria-label="Observed flight phase" id="flight-phase" hidden>
-<div id="phase-current" role="status" aria-atomic="true">
-<small id="phase-context">Observed Flight Phase</small>
-<div><strong id="phase-label"></strong><span id="phase-detail"></span></div>
-</div>
-<details><summary>Phase Log <span id="phase-count"></span></summary>
-<ol id="phase-history" aria-label="Flight transitions, newest first"></ol>
-<button type="button" id="export-phases" disabled>Download Phase Log</button>
-</details>
-</section>
+<details id="flight-console" hidden><summary>실행 출력</summary><pre id="flight-output"></pre></details>
 </section>
 <div id="notice" hidden role="status"></div>
+<section class="stats panel">
+<div class="stat"><span>상대 고도</span><strong id="alt"></strong><canvas id="spark0"></canvas></div>
+<div class="stat"><span>수직 속도</span><strong id="vel"></strong><canvas id="spark1"></canvas></div>
+<div class="stat"><span>수평 이탈</span><strong id="dist"></strong><canvas id="spark2"></canvas></div>
+<div class="stat"><span>누적 체공 시간</span><strong id="air"></strong><canvas id="spark3"></canvas></div>
+</section>
 <section class="views" id="views">
-<div class="visual">
-<div class="row head"><h2>3D Flight Path</h2><span class="badge" id="phase"></span></div>
-<canvas id="space" class="scene" aria-label="3D flight path and drone model. Drag to rotate."></canvas>
-<div class="caption"><span>Drag to rotate</span><span id="nav"></span></div>
+<div class="panel visual">
+<div class="row head"><h2>3D 비행 궤적</h2><span class="badge" id="phase"></span></div>
+<canvas id="space" class="scene" aria-label="상대 고도와 드론 위치. 드래그하여 회전"></canvas>
+<div class="caption"><span>드래그로 회전 · 기체는 모식도</span><span id="nav" class="mono blue"></span></div>
 </div>
-<div class="visual">
-<div class="row head"><h2>Horizontal Track</h2><small id="scale"></small></div>
-<canvas id="map" class="scene" aria-label="East and north position, with north up"></canvas>
-<div class="caption"><span id="north"></span><span id="east"></span></div>
+<div class="panel visual">
+<div class="row head"><h2>수평 궤적</h2><small id="scale"></small></div>
+<canvas id="map" class="scene" aria-label="북쪽이 위인 동서 및 남북 위치"></canvas>
+<div class="caption mono"><span id="north"></span><span id="east"></span></div>
 </div>
-<details id="eval">
-<summary><strong>Hover Check</strong><span class="badge" id="result"></span></summary>
-<div class="eval-details">
-<div><small id="holdlabel">Hold time</small><div id="dial"></div><div class="track"><div id="fill"></div></div></div>
+<div id="eval" class="panel">
+<div class="row"><h2>호버링 판정</h2><span class="badge" id="result"></span></div>
+<div><small id="holdlabel">연속 유지 시간</small><div id="dial"></div><div class="track"><div id="fill"></div></div></div>
 <div>
-<div class="check">Altitude error ≤ 20 cm<strong id="err"></strong></div>
-<div class="check">Horizontal offset ≤ 35 cm<strong id="offset"></strong></div>
-<div class="check">Mean altitude<strong id="mean"></strong></div>
+<div class="check">고도 오차 ≤ 20 cm<strong id="err"></strong></div>
+<div class="check">수평 이탈 ≤ 35 cm<strong id="offset"></strong></div>
+<div class="check">구간 평균 고도<strong id="mean"></strong></div>
 </div>
 <div class="notes" id="insight"></div>
 </div>
-</details>
 </section>
-<section class="timeline" aria-labelledby="telemetry-title">
-<div class="telemetry-head">
-<h2 id="telemetry-title">Flight Data</h2>
-<div class="telemetry-actions">
-<label class="hover-switch"><input id="hover-review" type="checkbox">2 m Hover Check</label>
-<div class="air-time"><span id="air-label">Airborne Time</span><strong id="air" class="metric-reading" aria-labelledby="air-label"></strong></div>
+<section class="panel timeline">
+<div class="row">
+<h2>비행 기록</h2>
+<label class="hover-switch"><input id="hover-review" type="checkbox" checked>2 m 호버링 판정</label>
 </div>
+<div class="chart">
+<div class="row"><h3>목표 고도와 추정 고도 <small>(m)</small></h3><div class="legend"><span>PX4 추정값</span><span class="ref" id="target" hidden>Offboard 목표</span><span class="saved" id="saved" hidden>비교 궤적</span></div></div>
+<canvas class="plot" id="plot-alt" aria-label="시동 후 경과 시간별 목표 고도와 추정 고도. 클릭하여 이동"></canvas>
 </div>
-<section class="chart chart-alt" aria-labelledby="alt-label">
-<div class="chart-metric">
-<div><h3 id="alt-label">Relative Altitude</h3><strong id="alt" class="metric-reading"></strong></div>
-<div class="legend"><span>PX4 estimate</span><span class="ref" id="target" hidden>Offboard target</span><span class="saved" id="saved" hidden>Reference track</span></div>
+<div class="chart">
+<div class="row"><h3>수직 속도 <small>(m/s)</small></h3><small>상승 + · 하강 −</small></div>
+<canvas class="plot" id="plot-vz" aria-label="시동 후 경과 시간별 수직 속도. 클릭하여 이동"></canvas>
 </div>
-<canvas class="plot" id="plot-alt" aria-label="Target and estimated altitude over time. Click to seek."></canvas>
-</section>
-<section class="chart chart-vz" aria-labelledby="vel-label">
-<div class="chart-metric">
-<div><h3 id="vel-label">Vertical Speed</h3><strong id="vel" class="metric-reading"></strong></div>
-<small class="metric-detail">Climb + · descent −</small>
+<div class="chart">
+<div class="row"><h3>수평 이탈 거리 <small>(cm)</small></h3><small id="distance-reference"></small></div>
+<canvas class="plot" id="plot-xy" aria-label="시동 후 경과 시간별 수평 이탈 거리. 클릭하여 이동"></canvas>
 </div>
-<canvas class="plot" id="plot-vz" aria-label="Vertical speed over time. Click to seek."></canvas>
-</section>
-<section class="chart chart-xy" aria-labelledby="dist-label">
-<div class="chart-metric">
-<div><h3 id="dist-label">Horizontal Offset</h3><strong id="dist" class="metric-reading"></strong></div>
-<small id="distance-reference" class="metric-detail"></small>
-</div>
-<canvas class="plot" id="plot-xy" aria-label="Horizontal distance over time. Click to seek."></canvas>
-</section>
-<p class="axis-title"><small>Time since arming (s)</small></p>
-<input id="scrub" type="range" min="0" max="20" step="0.001" value="0" aria-label="Flight time">
+<p class="axis-title"><small>시동 후 경과 시간 (초)</small></p>
+<input id="scrub" type="range" min="0" max="20" step="0.001" value="0" aria-label="비행 시각">
 <div class="transport">
-<button id="reset">Go to Start</button>
-<button id="play">Play</button>
+<button id="reset" title="처음으로" aria-label="처음으로"><svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor"><path d="M3 3h2v12H3zM15 3L6 9l9 6z"/></svg></button>
+<button id="play">▶ 재생</button>
 <div class="time"><b id="clock"></b> / <span id="duration"></span></div>
-<select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<select id="rate" aria-label="재생 속도"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
 <div class="spacer"></div>
-<button id="hover">Hover Interval</button>
-<button id="pin" title="Pin this flight to compare it with another log">Pin Track</button>
+<button id="hover">호버링 구간</button>
+<button id="pin" title="이 비행을 고정한 뒤 다른 기록을 열어 비교">궤적 고정</button>
 </div>
 </section>
-<footer><span id="reference"></span><span>PX4 SITL · ROS 2 Humble</span></footer>
+<footer><span id="reference"></span><span>PX4 SITL · ROS 2 Humble &nbsp; / &nbsp; 화면 조작은 비행에 영향을 주지 않습니다.</span></footer>
 </main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 $('source').textContent='v'+document.querySelector('meta[name=x500-version]').content;
-const monitorHTML='<!doctype html>\n'+document.documentElement.outerHTML.replace(
- /(<meta name="x500-launch-token" content=")[^"]*"/,
- (_tag,prefix)=>prefix+['<!--','launch-token','-->'].join(' ')+'"'
-);
-const trackColor='#284e65',targetColor='#316548',compareColor='#83512f',ink='#202020',muted='#565656',grid='#dedede';
-const chartFont='"D2Coding", monospace';
 const emptyFlight=()=>({name:'X500 SITL',reference:'prearm',events:{},rows:[]});
+const blue='#59b6ff', mint='#52deb7', orange='#ffad63', muted='#96abc4', grid='#293d54', white='#e0efff';
 let data=emptyFlight(), lastReplay=data, pinned=null, t=0, playing=false, live=false, follow=false, run=-1, generation=0, yaw=.62, prevTime=0;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), end=d=>d.rows.at(-1)?.[0]||0;
 const duration=d=>Math.max(end(d),d.events.disarm??0);
 const xy=p=>Math.hypot(p[1],p[2]), signed=(n,d=2)=>(n>0?'+':'')+n.toFixed(d);
 const series=[
- {id:'plot-alt', value:r=>r[3], color:trackColor, range:[-.2,2.3], step:.5},
- {id:'plot-vz', value:r=>r[4], color:'#38634e', range:[-1,1.2], step:.5},
- {id:'plot-xy', value:xy, color:'#5d4a7d', range:[0,6], step:2}
+ {id:'plot-alt', value:r=>r[3], color:blue, range:[-.2,2.3], step:.5},
+ {id:'plot-vz', value:r=>r[4], color:mint, range:[-1,1.2], step:.5},
+ {id:'plot-xy', value:xy, color:'#c09fff', range:[0,6], step:2}
 ];
 const hoverReview=()=>$('hover-review').checked;
 const inBand=p=>Math.abs(p[3]-2)<=.20 && xy(p)<=35;
@@ -288,7 +172,8 @@ function line(g,pts,col,width=1,dash=[]){
  if(!pts.length)return;g.beginPath();g.setLineDash(dash);g.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)g.lineTo(...pts[i]);g.strokeStyle=col;g.lineWidth=width;g.stroke();g.setLineDash([])
 }
 function dot(g,x,y,r,col){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill()}
-function txt(g,s,x,y,col=muted,align='center',size=11){g.fillStyle=col;g.textAlign=align;g.font=size+'px '+chartFont;g.textBaseline='middle';g.fillText(s,x,y)}
+function txt(g,s,x,y,col=muted,align='center',size=11){g.fillStyle=col;g.textAlign=align;g.font=size+'px "Segoe UI","Malgun Gothic",sans-serif';g.textBaseline='middle';g.fillText(s,x,y)}
+function poly(g,p,c){g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fillStyle=c;g.fill()}
 function ellipse(g,x,y,a,b,c,stroke){g.beginPath();g.ellipse(x,y,a,b,0,0,2*Math.PI);g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
 function trail(g,d,time,proj,col,width=2,from=0){
  const a=d.rows;if(!a.length||time<a[0][0]||time<from)return;
@@ -298,125 +183,99 @@ function trail(g,d,time,proj,col,width=2,from=0){
  const stride=Math.max(1,Math.floor((n-first)/3500));
  for(let j=first;j<=n;j+=stride)pts.push(proj(a[j]));pts.push(proj(a[n]));line(g,pts,col,width)
 }
+function spark(k,a,n){
+ let [g,w,h]=ctx('spark'+k);if(!w||!a.length)return;
+ let low=Infinity,high=-Infinity,pts=[],c=[blue,mint,'#c09fff','#7b9dff'][k];
+ for(let j=0;j<=n;j+=Math.max(1,Math.floor(n/80))){let v=k===3?airTime(a[j][0]):series[k].value(a[j]);low=Math.min(low,v);high=Math.max(high,v);pts.push([3+j/Math.max(1,n)*(w-7),v])}
+ for(let p of pts)p[1]=h-5-(p[1]-low)/Math.max(.001,high-low)*(h-11);
+ line(g,pts,c,1.7);dot(g,...pts.at(-1),2.7,c);let fade=g.createLinearGradient(0,0,0,h);fade.addColorStop(0,c+'44');fade.addColorStop(1,c+'00');poly(g,pts.concat([[w-4,h],[3,h]]),fade)
+}
 function airTime(s){let e=data.events;return Math.max(0,Math.min(s,e.touch??s)-(e.lift??s))}
 
-function drawDrone(g,point,heading,tilt,size,flying){
- const theta=heading+yaw,sin=Math.sin(theta),cos=Math.cos(theta);
- const local=(north,east,height=0)=>[
-  sin*north+cos*east,(-cos*north+sin*east)*tilt-height
- ];
- const motors=[[-26,-26],[-26,26],[26,-26],[26,26]]
-  .map(([n,e])=>({n,e,point:local(n,e,4)}))
-  .sort((a,b)=>a.point[1]-b.point[1]);
- g.save();
- g.translate(point[0],point[1]-size*11);
- g.scale(size,size);
- for(const side of [-1,1]){
-  const rail=[local(-18,side*12,-11),local(18,side*12,-11)];
-  line(g,rail,'#404648',2.8);
-  for(const n of [-9,9])line(g,[local(n,side*7,-2),local(n,side*12,-11)],'#687277',2);
- }
- for(const {n,e,point:tip} of motors){
-  line(g,[local(0,0,0),tip],'#303a40',6);
-  line(g,[local(n*.6,e*.6,2),local(n*.84,e*.84,4)],n>0?targetColor:compareColor,2.6);
-  ellipse(g,...tip,5.4,3,'#3d4a51','#202629')
- }
- for(const [z,color] of [[-3,'#253139'],[2,'#50616a'],[5,'#9aa7ac']]){
-  const body=[local(16,-7,z),local(16,7,z),local(-13,9,z),local(-13,-9,z)];
-  g.beginPath();g.moveTo(...body[0]);
-  for(const vertex of body.slice(1))g.lineTo(...vertex);
-  g.closePath();g.fillStyle=color;g.fill()
- }
- line(g,[local(2,0,6),local(15,0,6)],targetColor,2.4);
- for(const {n,e,point:[x,y]} of motors){
-  const angle=theta+n*.025+e*.015+(flying?t*19*Math.sign(n*e):0);
-  ellipse(g,x,y,17,17*tilt,flying?'#80949d32':'transparent','#66767e');
-  const dx=15*Math.cos(angle),dy=15*tilt*Math.sin(angle);
-  line(g,[[x-dx,y-dy],[x+dx,y+dy]],'#3c4b52',1.7);
-  dot(g,x,y,2,'#c1cbd0')
- }
- g.restore()
-}
-
-// Project the recorded position and heading into an orthographic view.
+// Orthographic view. The aircraft is a schematic, with logged heading only.
 function scene(p,flying){
- const [g,w,h]=ctx('space');
- if(w<10||h<10)return;
- const floor=h*.80, tilt=.32, scale=Math.min(w/4.4,h/3);
+ const [g,w,h]=ctx('space'), cx=w*.5, floor=h*.81, scale=Math.min(w/4.4,h/2.95), tilt=.32;
  let extent=1;
- for(const record of [data,pinned])if(record)for(const r of record.rows){
+ for(const d of [data,pinned])if(d)for(const r of d.rows){
   if(r[0]>t)break;
   extent=Math.max(extent,xy(r)/165,r[3]/2.2,-r[3]/.35);
  }
- const zoom=2**Math.ceil(Math.log2(extent)),s=scale/zoom;
- const sin=Math.sin(yaw),cos=Math.cos(yaw);
- const project=(n,e,z)=>[w*.5+s*(e*cos+n*sin),floor+s*(tilt*(e*sin-n*cos)-z*.92)];
- for(let i=-10;i<=10;i+=2){
-  const v=i*zoom/4,edge=2.5*zoom;
-  line(g,[project(v,-edge,0),project(v,edge,0)],grid,.8);
-  line(g,[project(-edge,v,0),project(edge,v,0)],grid,.8)
+ const zoom=2**Math.ceil(Math.log2(extent)),s=scale/zoom,showTarget=hoverReview();
+ const P=(n,e,z)=>[cx+s*(e*Math.cos(yaw)+n*Math.sin(yaw)),floor+s*(tilt*(e*Math.sin(yaw)-n*Math.cos(yaw))-z*.92)];
+ for(let k=-10;k<=10;k++){
+   let c=k%2===0?'#31506b91':'#243c54a1';
+  const v=k/4*zoom,edge=2.5*zoom;
+  line(g,[P(v,-edge,0),P(v,edge,0)],c);line(g,[P(-edge,v,0),P(edge,v,0)],c)
  }
- const axis=45,zY=z=>project(0,0,z)[1];
- line(g,[[axis,zY(0)],[axis,zY(2.3*zoom)]],'#888');
- for(let i=0;i<=4;i++){
-  const z=i*zoom/2,y=zY(z);
-  line(g,[[axis-4,y],[axis,y]],'#888');
-  txt(g,z.toFixed(1),axis-8,y,muted,'right')
+ const shade=g.createLinearGradient(0,h*.27,0,h);shade.addColorStop(0,'#101d2b00');shade.addColorStop(1,'#0d1927ab');g.fillStyle=shade;g.fillRect(0,h*.27,w,h*.73);
+ const xaxis=w*.115, zY=z=>P(0,0,z)[1];
+ line(g,[[xaxis,zY(0)],[xaxis,zY(2.3*zoom)]],'#48637c');
+ for(let i=0;i<=20;i++){let z=i*zoom/10,y=zY(z);line(g,[[xaxis-3,y],[xaxis+(i%5?2:8),y]],'#62819f');if(i%5===0)txt(g,z.toFixed(1),xaxis-7,y,muted,'right')}
+ txt(g,'m',xaxis-2,zY(2.3*zoom));
+ if(showTarget){line(g,[[xaxis+8,zY(2)],[w*.92,zY(2)]],mint+'aa',1,[5,5]);txt(g,'목표 2.00 m',w*.94,zY(2)-13,mint,'right',12)}
+ ellipse(g,cx,floor,s*.57,s*.57*tilt,'#253e53','#527996');ellipse(g,cx,floor,s*.48,s*.48*tilt,'#1a3144','#88b3d4');
+ const pad=(n,e)=>P(n,e,0);
+ for(let e of [-.13,.13])line(g,[pad(-.25,e),pad(.25,e)],'#c0d9ef',3.5);
+ line(g,[pad(0,-.13),pad(0,.13)],'#c0d9ef',3);
+ for(let [a,b,l] of [[1,0,'N'],[0,1,'E']]){line(g,[pad(.66*a,.66*b),pad(1.03*a,1.03*b)],'#7393b6',1.5);txt(g,l,...pad(1.16*a,1.16*b),white)}
+ if(!p)return;
+ const proj=r=>P(r[1]/100,r[2]/100,r[3]), [x,y]=proj(p);
+ const [sx,sy]=pad(p[1]/100,p[2]/100);
+ ellipse(g,sx,sy,s*.42,s*.105,'#050d1777');
+ if(showTarget)line(g,[P(0,0,0),P(0,0,2)],mint,1.5,[4,4]);
+ if(pinned)trail(g,pinned,t,proj,orange,4.5);
+ g.shadowColor='#38aaff';g.shadowBlur=8;trail(g,data,t,proj,blue,2.5);g.shadowBlur=0;
+ const k=Math.max(s,scale*.5)/100,theta=p[5]+yaw;
+ g.save();g.translate(x,y);g.scale(k,k);
+ const local=(a,b,z=0)=>[Math.sin(theta)*a+Math.cos(theta)*b,(-Math.cos(theta)*a+Math.sin(theta)*b)*tilt-z];
+ const motors=[[-28,-28],[-28,28],[28,-28],[28,28]].sort((a,b)=>local(...a)[1]-local(...b)[1]);
+ for(const side of [-1,1]){
+  const rail=[local(-19,side*14,-15),local(19,side*14,-15)];
+  line(g,rail,'#030c16',4.8);line(g,rail,'#93a9bf',1.6);
+  for(let a of [-10,10])line(g,[local(a,side*8,0),local(a*1.2,side*14,-15)],'#849caf',2.8)
  }
- txt(g,'m',axis-6,zY(2.3*zoom),muted,'right');
- if(hoverReview()){
-  line(g,[[axis+2,zY(2)],[w-12,zY(2)]],targetColor,1,[4,4]);
-  txt(g,'Target 2.00 m',w-12,zY(2)-9,targetColor,'right')
+ for(const [a,b] of motors){
+  let m=local(a,b);line(g,[[0,0],m],'#08121e',8);line(g,[[0,-1],[m[0],m[1]-1]],'#7391ae',4);
+  line(g,[local(a*.63,b*.63,1),local(a*.83,b*.83,1)],a>0?'#48c3ff':'#ff865a',4);
+  ellipse(g,...m,6,3,'#030c19');g.fillStyle='#4f6376';g.fillRect(m[0]-5,m[1]-7,10,7);
+  ellipse(g,m[0],m[1]-7,5.5,2.4,'#b2cfe6');dot(g,m[0],m[1]+1,2.2,a>0?'#5cffe8':'#ff7168')
  }
- const [ox,oy]=project(0,0,0);
- dot(g,ox,oy,2.5,ink);
- txt(g,'N',...project(1.15*zoom,0,0),ink);
- txt(g,'E',...project(0,1.15*zoom,0),ink);
- const droneSize=clamp(scale/125,.42,.68);
- if(!p){
-  drawDrone(g,[ox,oy],0,tilt,droneSize,false);
-  return;
+ const body=z=>[local(17,-8,z),local(17,8,z),local(-15,10,z),local(-15,-10,z)];
+ poly(g,body(-3),'#081522');poly(g,body(2),'#54718b');poly(g,body(6),'#c0d6e8');
+ poly(g,[local(13,0,7),local(3,6,7),local(3,-6,7)],'#147ec6');
+ line(g,[local(-6,0,6),local(-6,0,13)],'#89aac4',2);ellipse(g,...local(-6,0,13),6,2.6,'#f0f7ff');
+ for(const [a,b] of motors){
+  let [u,v]=local(a,b,9);ellipse(g,u,v,21,21*tilt,flying?'#97dcff36':'#91b8df0b',flying?'#a7dfff8c':'#58769455');
+  let ang=(flying?t*19*Math.sign(a*b):0)+a*b/500;
+  for(let d of [-1,1])line(g,[[u,v],[u+d*20*Math.cos(ang),v+d*20*tilt*Math.sin(ang)]],flying?'#d5efff8c':'#bcd1e4',2.5);
+  dot(g,u,v,2.2,'#f1faff')
  }
- const proj=r=>project(r[1]/100,r[2]/100,r[3]);
- const point=proj(p),ground=project(p[1]/100,p[2]/100,0);
- line(g,[ground,point],'#939393',1,[2,3]);
- if(pinned)trail(g,pinned,t,proj,compareColor,1.5);
- trail(g,data,t,proj,trackColor,1.9);
- drawDrone(g,point,p[5],tilt,droneSize,flying);
- const [x,y]=point,label=p[3].toFixed(2)+' m';
- g.font='11px '+chartFont;
- const width=g.measureText(label).width,offset=51*droneSize;
- const side=x+offset+width+7<w?x+offset:x-offset-width;
- const x0=clamp(side,5,w-width-7),y0=clamp(y-23*droneSize,9,h-8);
- g.fillStyle='#fff';g.fillRect(x0-2,y0-7,width+4,14);
- txt(g,label,x0,y0,ink,'left')
+ g.restore();
+ let ly=clamp(y+2,15,h-15),lx=clamp(x+Math.max(60*k,38),5,w-72);
+ if(showTarget&&Math.abs(ly-zY(2))<21)ly=clamp(zY(2)+23,15,h-15);
+ line(g,[[x+13,y+5],[lx-7,ly],[lx,ly]],blue,1.2);g.fillStyle='#16436a';g.beginPath();g.roundRect(lx,ly-11,66,22,5);g.fill();txt(g,p[3].toFixed(2)+' m',lx+33,ly,white,'center',12)
 }
 function mapView(p){
- const [g,w,h]=ctx('map'),x=w/2,y=h/2,R=Math.min(w,h)/2-22;
+ const [g,w,h]=ctx('map'),x=w/2,y=h/2,R=Math.min(w,h)/2-24;
  if(R<=0)return;
  let lim=6;
- for(const record of [data,pinned])if(record)for(const r of record.rows){
-  if(r[0]>t)break;
-  while(lim<xy(r)*1.025)lim*=2
- }
- $('scale').textContent='Radius '+lim+' cm';
+ for(let d of [data,pinned])if(d)for(let r of d.rows){if(r[0]>t)break;while(lim<xy(r)*1.025)lim*=2}
+ $('scale').textContent='반경 '+lim+' cm';
  const proj=r=>[x+r[2]*R/lim,y-r[1]*R/lim];
- for(let i=1;i<=3;i++){
-  const radius=R*i/3;
-  ellipse(g,x,y,radius,radius,'transparent','#ccc');
-  txt(g,(lim*i/3).toFixed(0),x-7,y-radius+9,muted,'right',10)
+ for(let i=3;i>=1;i--){
+  let z=R*i/3;ellipse(g,x,y,z,z,i===3?'#0d1725':'#14253866','#30445c');
+  txt(g,(lim*i/3).toFixed(0),x-11,y-z+10,'#839db6','right',10)
  }
- line(g,[[x-R,y],[x+R,y]],'#b1b1b1',1,[3,4]);
- line(g,[[x,y-R],[x,y+R]],'#b1b1b1',1,[3,4]);
- txt(g,'N',x,y-R-12,ink);txt(g,'S',x,y+R+12);txt(g,'E',x+R+12,y);txt(g,'W',x-R-12,y);
- if(pinned)trail(g,pinned,t,proj,compareColor,1.5);
- if(p){trail(g,data,t,proj,trackColor,1.9);dot(g,...proj(p),4,trackColor)}
- line(g,[[x-4,y],[x+4,y]],ink,1.1);line(g,[[x,y-4],[x,y+4]],ink,1.1)
+ for(let i=0;i<36;i++){let a=i*Math.PI/18;line(g,[[x+R*Math.sin(a),y+R*Math.cos(a)],[x+(R+(i%3?3:6))*Math.sin(a),y+(R+(i%3?3:6))*Math.cos(a)]],'#526d88')}
+ line(g,[[x-R,y],[x+R,y]],'#405670',1,[3,4]);line(g,[[x,y-R],[x,y+R]],'#405670',1,[3,4]);
+ txt(g,'N',x,y-R-14,white);txt(g,'S',x,y+R+15);txt(g,'E',x+R+15,y);txt(g,'W',x-R-15,y);
+ if(pinned)trail(g,pinned,t,proj,orange,2);
+ if(p){trail(g,data,t,proj,blue,2);let [u,v]=proj(p);dot(g,u,v,10,'#4faaff35');dot(g,u,v,5.5,'#eefaff');dot(g,u,v,3.5,blue)}
+ line(g,[[x-5,y],[x+5,y]],mint,2);line(g,[[x,y-5],[x,y+5]],mint,2)
 }
 function plot(config,mode,D){
  const {id,value,color,range}=config,canvas=$(id),[g,w,h]=ctx(id),a=data.rows,e=data.events;
- const showTime=mode===2,showEvents=mode===0;
- const L=54,R=w-17,B=h-(showTime?24:10),T=showEvents?26:10;
+ const L=54,R=w-17,B=h-24,T=28;
  const X=s=>L+(R-L)*s/D;
  const first=d=>mode===2&&d.reference==='setpoint'?d.events.lift??0:0;
  const last=d=>mode===2&&d.reference==='setpoint'?d.events.touch??end(d):end(d);
@@ -437,39 +296,38 @@ function plot(config,mode,D){
   line(g,[[L,Y(v)],[R,Y(v)]],grid);txt(g,''+v,L-9,Y(v),muted,'right')
  }
  const dx=D<=24?(w<600?5:2):Math.ceil(D/(w<600?5:10));
- for(let s=0;s<=D;s+=dx){let x=X(s);line(g,[[x,T],[x,B]],grid);if(showTime)txt(g,s+'s',x,B+13)}
+ for(let s=0;s<=D;s+=dx){let x=X(s);line(g,[[x,T],[x,B]],'#203146');txt(g,s+'s',x,B+13)}
  if(hoverReview()&&e.auto!=null){
-  const x=X(Math.max(0,e.auto-5));g.fillStyle='#eef3ec';g.fillRect(x,T,X(e.auto)-x,B-T)
+  const x=X(Math.max(0,e.auto-5));g.fillStyle='#42ddb212';g.fillRect(x,T,X(e.auto)-x,B-T)
  }
  if(mode===0){
   $('target').hidden=!hasTarget;
-  if(data.reference==='setpoint'&&hasTarget)line(g,[[L,Y(2)],[X(e.auto??end(data)),Y(2)]],targetColor,1.3,[5,5]);
+  if(data.reference==='setpoint'&&hasTarget)line(g,[[L,Y(2)],[X(e.auto??end(data)),Y(2)]],mint,1.3,[5,5]);
   else if(hasTarget)plotTarget(g,a,X,Y);
  }
- if(mode===1)line(g,[[L,Y(0)],[R,Y(0)]],'#969696');
+ if(mode===1)line(g,[[L,Y(0)],[R,Y(0)]],'#506882');
  let lastLabel=-1;
- for(const [key,name] of [['lift','Lift-off'],['auto','Land mode'],['touch','Touchdown'],['disarm','Disarmed']]){
+ for(const [key,name] of [['lift','이륙'],['auto','착륙 모드'],['touch','접지'],['disarm','시동 해제']]){
   if(e[key]==null)continue;
   const x=X(e[key]),label=name+(w>720?'  '+e[key].toFixed(2)+'s':'');
-  line(g,[[x,T-5],[x,B]],'#9b9b9b',1,[3,4]);
-  g.font='11px '+chartFont;
+  line(g,[[x,T-5],[x,B]],'#506882',1,[3,4]);
   const tw=g.measureText(label).width,xx=clamp(x,L+tw/2,R-tw/2);
-  if(showEvents&&xx-tw/2>lastLabel+4){txt(g,label,xx,13,muted);lastLabel=xx+tw/2}
+  if(xx-tw/2>lastLabel+4){txt(g,label,xx,13,muted);lastLabel=xx+tw/2}
  }
- if(pinned)trail(g,pinned,last(pinned),proj,compareColor,1.7,first(pinned));
+ if(pinned)trail(g,pinned,last(pinned),proj,orange,1.9,first(pinned));
  if(a.length){
-  trail(g,data,last(data),proj,'#b8b8b8',1.5,first(data));
+  trail(g,data,last(data),proj,'#436580',1.8,first(data));
   trail(g,data,Math.min(t,last(data)),proj,color,2.3,first(data));
-  const x=X(t);line(g,[[x,T-5],[x,B]],'#555',1);
+  const x=X(t);line(g,[[x,T-5],[x,B]],'#d7eaff',1.2);
   if(t>=first(data)&&t<=last(data)){
-   const y=Y(value(a[indexAt(a,t)]));dot(g,x,y,4,color)
+   const y=Y(value(a[indexAt(a,t)]));dot(g,x,y,5,color);dot(g,x,y,2,white)
   }
  }
  canvas.toT=p=>D*(p-canvas.getBoundingClientRect().left-L)/(R-L)
 }
 function plotTarget(g,rows,X,Y){
  let previous=null;
- g.beginPath();g.setLineDash([5,5]);g.strokeStyle=targetColor;g.lineWidth=1.4;
+ g.beginPath();g.setLineDash([5,5]);g.strokeStyle=mint;g.lineWidth=1.4;
  for(const r of rows){
   const target=r[6]??null;
   if(target===previous)continue;
@@ -501,45 +359,40 @@ function evaluateHover(p){
  if(start!==null)hold=Math.min(5,Math.max(0,last[0]-start));
  if(done&&full&&ok)hold=5;
  const pass=done&&full&&ok;
- $('result').textContent=!p?'Waiting':done?(pass?'Passed':!full?'Insufficient data':'Outside limits'):start!=null?'Holding':'Waiting for hold';
- $('result').style.color=pass||start!=null&&!done?targetColor:done?compareColor:muted;
- $('holdlabel').textContent=done?'5 s before landing mode · peak error':'Hold time · current error';
+ $('result').textContent=!p?'대기':done?(pass?'기준 충족':!full?'표본 부족':'기준 미달'):start!=null?'유지 중':'진입 대기';
+ $('result').style.color=pass||start!=null&&!done?mint:done?orange:'';
+ $('holdlabel').textContent=done?'착륙 모드 직전 5초 · 구간 최대 오차':'연속 유지 시간 · 현재 오차';
  $('dial').innerHTML=hold.toFixed(2)+' <small>/ 5.00 s</small>';
  $('fill').style.width=20*hold+'%';
  for(let [id,v,b] of [['err',done?err:Math.abs((p?.[3]??0)-2)*100,20],['offset',done?offset:p?xy(p):0,35]]){
-  $(id).textContent=p&&(!done||count)?v.toFixed(2)+' cm':'—';$(id).style.color=v<=b?targetColor:compareColor
+  $(id).textContent=p&&(!done||count)?v.toFixed(2)+' cm':'—';$(id).style.color=v<=b?mint:orange
  }
  $('mean').textContent=count?(sum/count).toFixed(3)+' m':'—';
- $('insight').textContent=!count?'The timer runs when both position limits are met after lift-off.':
-  (done?'Before landing mode':'Latest interval')+' · '+(done&&full?'5.00':span.toFixed(2))+' s · '+count+
-  ' samples · altitude change '+signed((last[3]-first[3])*100,1)+' cm.'
+ $('insight').textContent=!count?'이륙 후 두 위치 조건을 모두 만족하는 시간을 계산합니다.':(done?'착륙 모드 직전':'최근')+' '+(done&&full?'5.00':span.toFixed(2))+'초 · '+count+'개 표본에서 고도 변화는 '+signed((last[3]-first[3])*100,1)+' cm입니다. 수직 속도는 판정에서 제외됩니다.'
 }
 function render(){
  const a=data.rows, e=data.events, n=indexAt(a,t), p=a[n], D=duration(data), reached=k=>e[k]!=null&&t>=e[k];
  const review=hoverReview();
- $('flight-phase').hidden=!live&&!phaseHistory.length;
- const phaseContext=live?'Observed Flight Phase':'Last Observed Live Phase';
- if($('phase-context').textContent!==phaseContext)$('phase-context').textContent=phaseContext;
- const phase=!p?'Waiting for data':reached('disarm')?'Disarmed':reached('touch')?'Touchdown':reached('auto')?'Landing':!reached('lift')?'On ground':!review?'In flight':inBand(p)?'Hovering':'Moving';
+ const phase=!p?'수신 대기':reached('disarm')?'시동 해제':reached('touch')?'접지':reached('auto')?'착륙 중':!reached('lift')?'이륙 준비':!review?'비행 중':inBand(p)?'호버링':'위치 이동 중';
  $('phase').textContent=phase;$('nav').textContent=!p?'':reached('disarm')?'DISARMED':reached('auto')?'AUTO LAND':data.reference==='setpoint'?'OFFBOARD':'ARMED';
- const reference=data.reference==='setpoint'?'Relative to the takeoff target':'Relative to the pre-arm position';
- $('reference').textContent=reference+' · up is positive';
- $('distance-reference').textContent=reference+(data.reference==='setpoint'?' · airborne interval':'');
+ const reference=data.reference==='setpoint'?'이륙 목표점 기준':'시동 직전 위치 기준';
+ $('reference').textContent=reference+' · 위쪽이 양수';
+ $('distance-reference').textContent=reference+(data.reference==='setpoint'?' · 공중 구간':'');
  number('alt',p?p[3].toFixed(3):'—','m');number('vel',p?signed(p[4],3):'—','m/s');
  number('dist',p?xy(p).toFixed(2):'—','cm');number('air',p?airTime(t).toFixed(3):'—','s');
  $('north').textContent='N  '+(p?signed(p[1])+' cm':'—');$('east').textContent='E  '+(p?signed(p[2])+' cm':'—');
- $('saved').hidden=!pinned;$('saved').textContent=pinned?'Reference · '+pinned.name:'';
- $('pin').textContent=pinned?'Unpin Track':'Pin Track';$('pin').disabled=!pinned&&!p;
- $('save').disabled=!p;
- $('play').disabled=!p;$('reset').disabled=!p;$('scrub').disabled=!p;
- $('eval').hidden=!review;
+ $('saved').hidden=!pinned;$('saved').textContent=pinned?'비교 · '+pinned.name:'';
+ $('pin').textContent=pinned?'고정 해제':'궤적 고정';$('pin').disabled=!pinned&&!p;
+ $('save').disabled=!p;$('play').disabled=!p;$('reset').disabled=!p;$('scrub').disabled=!p;
+ $('eval').hidden=!review;$('views').classList.toggle('general',!review);
  $('hover').hidden=!review;$('hover').disabled=e.auto==null;
  $('rate').disabled=live;$('scrub').max=D||1;$('scrub').value=t;
  $('clock').textContent=t.toFixed(2);$('duration').textContent=D.toFixed(2)+' s';
- $('play').textContent=live?(follow?'Pause View':'Follow Live'):(playing?'Pause':'Play');
+ $('play').textContent=live?(follow?'Ⅱ 화면 정지':'실시간 복귀'):(playing?'Ⅱ 정지':'▶ 재생');
  $('replay').classList.toggle('on',!live);$('live').classList.toggle('on',live);
+ for(let k=0;k<4;k++)spark(k,a,n);
  if(review)evaluateHover(p);
- scene(p,!!p&&reached('lift')&&!reached('touch')&&!reached('disarm'));mapView(p);
+ scene(p,!!p&&!reached('disarm'));mapView(p);
  const axisEnd=Math.max(D,live&&!reached('disarm')?20:1,duration(pinned||data));
  series.forEach((config,i)=>plot(config,i,axisEnd))
 }
@@ -575,15 +428,10 @@ function replay(d,time=0){
  notice('');render()
 }
 $('replay').onclick=()=>{if(live&&data.rows.length)replay(data);else if(live)replay(lastReplay);else notice('')};
-function downloadFile(payload,mime,name){
- const link=document.createElement('a');
- const url=URL.createObjectURL(new Blob([payload],{type:mime}));
- link.href=url;link.download=name;link.click();
- setTimeout(()=>URL.revokeObjectURL(url),1500)
-}
-
-$('save').onclick=()=>downloadFile(JSON.stringify(data),'application/json',data.name.replace(/[^a-zA-Z0-9_.-]/g,'_')+'.json');
-$('download-html').onclick=()=>downloadFile(monitorHTML,'text/html;charset=utf-8','X500_Monitor.html');
+$('save').onclick=()=>{
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+ a.download=data.name.replace(/[^a-zA-Z0-9_.-]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
  let f=e.target.files[0];if(!f)return;e.target.value='';
@@ -596,102 +444,77 @@ $('file').onchange=async e=>{
    (r[6]==null||validValue(r[6]))&&r[0]>=0&&(!i||r[0]>d.rows[i-1][0]))||
   !d.events||typeof d.events!=='object'||Object.values(d.events).some(v=>!Number.isFinite(v)||v<0||v>end(d)+5))throw Error();
   replay(d)
- }catch{alert('Choose a JSON log exported from the X500 monitor.')}
+ }catch{alert('X500 모니터에서 내보낸 JSON 기록을 선택해 주세요.')}
 };
 const launchToken=document.querySelector('meta[name=x500-launch-token]').content;
 const serverMode=/^[\w-]{43}$/.test(launchToken)&&['127.0.0.1','localhost'].includes(location.hostname);
-let flightFile=null, readingScript=false, launchPending=false, launcher={}, launchError='';
-let flightOption=false, checkOption=false;
+let flightFile=null, launchPending=false, launcher={}, launchError='';
 function renderLauncher(){
- const busy=!serverMode||launchPending||!!launcher.running;
- const unavailable=busy||readingScript||!flightFile;
- $('choose-flight').disabled=busy;
- $('flight-file').disabled=busy;
+ $('choose-flight').disabled=!serverMode||launchPending||!!launcher.running;
+ $('flight-file').disabled=$('choose-flight').disabled;
+ $('flight-args').disabled=$('choose-flight').disabled;
+ $('launch').disabled=$('choose-flight').disabled||!flightFile;
  $('flight-name').hidden=!flightFile;
  $('flight-name').textContent=flightFile?.name??'';
- $('launch').textContent=flightOption?'Start SITL Flight':'Run Script';
- $('launch').disabled=unavailable;
- $('check-mode').hidden=!checkOption;
- $('check-mode').disabled=unavailable;
- $('advanced-options').hidden=!flightFile;
- $('flight-args').disabled=unavailable;
- $('run-with-args').disabled=unavailable||!$('flight-args').value.trim();
-
- const sameScript=flightFile&&flightFile.name===launcher.name;
- const output=launcher.output??'';
- let message;
- if(launchError)message=launchError;
- else if(!serverMode)message='Run Start_X500_Live.cmd to connect to the simulator.';
- else if(launchPending)message='Starting the selected script…';
- else if(launcher.running)message=launcher.name+' is running.';
- else if(readingScript)message='Checking script options…';
- else if(sameScript&&launcher.exitCode!=null){
-  if(launcher.exitCode&&/select Hold|switch to Hold/i.test(output)){
-   message='PX4 must be in Hold for the preflight check.';
-  }else if(launcher.exitCode&&/preflight\s*=\s*false/i.test(output)){
-   message='PX4 preflight failed. Check the warning in QGroundControl.';
-  }else if(!launcher.exitCode&&output.includes('CHECK OK')){
-   message=flightOption?'Preflight passed. Select Start SITL Flight when ready.':'Preflight passed.';
-  }else if(launcher.exitCode)message=launcher.name+' exited with code '+launcher.exitCode+'.';
-  else message=launcher.name+' finished.';
-  if(launcher.exitCode)$('flight-console').open=true;
- }else if(flightOption)message='Start SITL Flight runs the selected script in Gazebo.';
- else if(flightFile)message='Run Script uses the script defaults.';
- else message='Choose a Python flight script.';
+ const hover=flightFile?.name.toLowerCase()==='x500_hover.py';
+ const args=$('flight-args').value.trim();
+ const checking=hover&&(!args||args==='--check'), flying=hover&&args==='--fly-sitl';
+ $('hover-options').hidden=!hover;
+ $('check-mode').disabled=$('sitl-mode').disabled=$('flight-args').disabled;
+ $('check-mode').setAttribute('aria-pressed',checking);
+ $('sitl-mode').setAttribute('aria-pressed',flying);
+ $('launch').textContent=checking?'사전 점검 실행':flying?'SITL 비행 시작':'비행 시작';
+ const status=!serverMode?'비행 코드를 실행하려면 ROS 2 환경에서 모니터 서버를 열어 주세요.':
+  launchPending?'비행 코드 시작 확인 중':launcher.running?launcher.name+' 실행 중':
+  launcher.name&&launcher.exitCode!=null?launcher.name+' 종료'+(launcher.exitCode?' · 종료 코드 '+launcher.exitCode:''):
+  checking?'PX4 비행 준비 상태를 점검합니다.':
+  flightFile?'선택한 Python 파일을 X500 SITL에서 실행합니다.':'실행할 Python 비행 파일을 선택하세요.';
+ let message=launchError||status;
+ if(!launchError&&!launchPending&&!launcher.running&&hover&&launcher.name?.toLowerCase()==='x500_hover.py'){
+  if(launcher.exitCode&&launcher.output?.includes('preflight = False')){
+   message='PX4 비행 전 점검 미통과 · QGroundControl의 연결 상태와 경고를 확인하세요.';
+   $('flight-console').open=true;
+  }else if(launcher.output?.includes('CHECK OK - no flight commands sent')){
+   message='사전 점검 완료 · 비행하려면 시뮬레이션 비행을 선택하세요.';
+  }
+ }
  if($('launch-status').textContent!==message)$('launch-status').textContent=message;
- $('flight-console').hidden=!output;
- if($('flight-output').textContent!==output)$('flight-output').textContent=output;
+ $('flight-console').hidden=!launcher.output;
+ if($('flight-output').textContent!==(launcher.output??''))$('flight-output').textContent=launcher.output??''
 }
 $('flight-args').oninput=renderLauncher;
+$('check-mode').onclick=()=>{$('flight-args').value='--check';renderLauncher()};
+$('sitl-mode').onclick=()=>{$('flight-args').value='--fly-sitl';renderLauncher()};
 $('choose-flight').onclick=()=>$('flight-file').click();
-$('flight-file').onchange=async event=>{
- const input=event.currentTarget,file=input.files[0];input.value='';
+$('flight-file').onchange=e=>{
+ const file=e.currentTarget.files[0];e.currentTarget.value='';
  if(!file)return;
- flightFile=null;flightOption=false;checkOption=false;readingScript=false;
- $('flight-args').value='';$('advanced-options').open=false;launchError='';
- if(!/\.py$/i.test(file.name)||!file.size||file.size>1024*1024){
-  launchError='Choose a nonempty .py file up to 1 MiB.';
-  renderLauncher();
-  return;
- }
- flightFile=file;readingScript=true;renderLauncher();
- try{
-  const source=await file.text();
-  if(flightFile!==file)return;
-  flightOption=/(['"])--fly-sitl\1/.test(source);
-  checkOption=/(['"])--check\1/.test(source);
- }catch{
-  if(flightFile===file){flightFile=null;readingScript=false;launchError='Could not read the selected Python file.'}
- }finally{
-  if(flightFile===file)readingScript=false;
-  renderLauncher();
- }
+ flightFile=null;$('flight-args').value='';launchError='';
+ if(!/\.py$/i.test(file.name)||!file.size||file.size>1024*1024)launchError='1 MiB 이하의 비어 있지 않은 .py 파일을 선택하세요.';
+ else flightFile=file;
+ renderLauncher()
 };
-async function launchFlight(args){
- if(!serverMode||!flightFile||readingScript||launchPending||launcher.running)return;
- const file=flightFile;
+$('launch').onclick=async()=>{
+ if($('launch').disabled)return;
  launchPending=true;launchError='';renderLauncher();
  if(!live)$('live').click();
  else{follow=true;t=duration(data);render()}
- const q=new URLSearchParams({name:file.name,args});
+ const q=new URLSearchParams({name:flightFile.name,args:$('flight-args').value});
  try{
   const session=await fetch('/launcher',{cache:'no-store',signal:AbortSignal.timeout(3000)});
-  if(!session.ok)throw Error('The local launcher is unavailable.');
+  if(!session.ok)throw Error('비행 실행 서버에 연결할 수 없습니다.');
   const {launchToken:currentToken}=await session.json();
-  const r=await fetch('/launch?'+q,{method:'POST',body:file,
+  const r=await fetch('/launch?'+q,{method:'POST',body:flightFile,
    headers:{'X-Launch-Token':currentToken||launchToken},signal:AbortSignal.timeout(12000)});
   const result=await r.json();
   if(!r.ok)throw Error(result.error);
   launcher=result;
  }catch(error){
-  launchError=error instanceof SyntaxError||!error.message?'Check the local launcher connection.':error.message;
+  launchError=error instanceof SyntaxError||!error.message?'로컬 실행 서버 연결을 확인하세요.':error.message;
  }finally{
   launchPending=false;renderLauncher()
  }
-}
-$('launch').onclick=()=>launchFlight(flightOption?'--fly-sitl':'');
-$('check-mode').onclick=()=>launchFlight('--check');
-$('run-with-args').onclick=()=>launchFlight($('flight-args').value.trim());
+};
 if(serverMode)setInterval(async()=>{
  if(live||launchPending)return;
  try{
@@ -701,156 +524,56 @@ if(serverMode)setInterval(async()=>{
   if(!live&&!launchPending){launcher=state;renderLauncher()}
  }catch{}
 },1600);
-const phaseHistory=[];
-const phaseClock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-let phaseState={}, displayedPhase=null;
-function addPhaseLog(label,detail){
- const at=new Date(), entry={at:at.toISOString(),phase:label,detail};
- phaseHistory.push(entry);
- const item=document.createElement('li'), stamp=document.createElement('time'), name=document.createElement('span');
- stamp.dateTime=entry.at;stamp.textContent=phaseClock.format(at);
- name.textContent=label;item.title=detail;item.append(stamp,name);
- const history=$('phase-history');
- history.prepend(item);
- if(phaseHistory.length>300){phaseHistory.shift();history.lastElementChild.remove()}
- $('phase-count').textContent='('+phaseHistory.length+')';
- $('export-phases').disabled=false;
- return entry;
-}
-function showFlightPhase(label,detail){
- if(displayedPhase?.phase===label&&displayedPhase.detail===detail)return;
- displayedPhase=addPhaseLog(label,detail);
- $('phase-label').textContent=label;
- $('phase-detail').textContent=detail;
-}
-$('export-phases').onclick=()=>downloadFile(JSON.stringify(phaseHistory,null,2),'application/json','X500_Phase_Log.json');
-function observeFlightMotion(rows){
- const last=rows.at(-1);
- if(!last)return ['Airborne','Waiting for position samples.'];
- const previous=rows[indexAt(rows,last[0]-.6)];
- const dt=previous?last[0]-previous[0]:0;
- if(dt<.5||dt>1.2)return ['Airborne','Waiting for enough recent position samples.'];
- const climb=(last[3]-previous[3])/dt;
- const speed=Math.hypot(last[1]-previous[1],last[2]-previous[2])/100/dt;
- if(climb>(displayedPhase?.phase==='Climbing' ? .13 : .23))
-  return ['Climbing','Altitude is increasing.'];
- if(climb<-(displayedPhase?.phase==='Descending' ? .13 : .23))
-  return ['Descending','Altitude is decreasing.'];
- const steady=displayedPhase?.phase==='Holding position';
- if(Math.abs(climb)<(steady ? .16 : .10)&&speed<(steady ? .22 : .14))
-  return ['Holding position','Little vertical or horizontal movement over recent samples.'];
- return ['Moving in flight','The current position is changing.'];
-}
-function observeFlightPhase(d,rows){
- if(d.stale?.length)return ['Waiting for PX4 telemetry','Flight phases resume when position, status, and landing data are fresh.'];
- const scriptRunning=d.launcher?.running===true;
- if(scriptRunning&&!phaseState.scriptRunning&&d.armed===false){
-  phaseState.airborne=false;phaseState.completed=false;phaseState.wasArmed=false;
- }
- phaseState.scriptRunning=scriptRunning;
- const landed=d.landed??(d.armed===false||d.events.touch!=null||d.events.lift==null);
- if(d.armed===false&&d.navState===14&&phaseState.navState!==14)phaseState.completed=false;
- phaseState.navState=d.navState;
- if(d.armed===true){
-  if(!phaseState.wasArmed)phaseState.airborne=false;
-  phaseState.wasArmed=true;
-  phaseState.completed=false;
-  if(!landed)phaseState.airborne=true;
- }else if(d.armed===false&&landed&&phaseState.wasArmed){
-  phaseState.wasArmed=false;
-  phaseState.completed=true;
- }
- if(d.failsafe)return ['PX4 failsafe','PX4 reports an active failsafe.'];
- if(d.armed==null)return ['Waiting for PX4 telemetry','Waiting for vehicle arming status.'];
- if(!d.armed){
-  if(!landed)return ['Disarmed','Waiting for PX4 to confirm the landed state.'];
-  if(phaseState.completed)return ['Landed and disarmed','PX4 confirms the aircraft is on the ground and disarmed.'];
-  if(d.navState===14)return ['Offboard active','PX4 confirmed Offboard mode. The aircraft is disarmed.'];
-  if(d.preflight===false)return ['Preflight pending','PX4 preflight checks have not passed.'];
-  if(d.navState===4&&d.preflight===true)return ['Hold','PX4 preflight checks passed. Waiting for a mode change or arming.'];
-  return ['On ground','Waiting for a PX4 mode change or arming.'];
- }
- if(landed){
-  if(phaseState.airborne||d.events.touch!=null)return ['Touchdown','PX4 reports landed. Waiting for disarming.'];
-  return ['Armed on ground','PX4 confirms arming. Waiting for takeoff.'];
- }
- if(d.navState===18||(d.navState==null&&d.events.auto!=null))
-  return ['Landing','PX4 reports automatic landing mode.'];
- return observeFlightMotion(rows);
-}
 function liveNotice(d){
  if(d.stale.length){
-  const names={position:'Position',status:'Vehicle status',land:'Landing state'};
-  const topics=d.stale.map(key=>names[key]+(d.ages?.[key]==null?' missing':' delayed '+d.ages[key]+' s'));
-  return 'Waiting for PX4 telemetry · '+topics.join(' / ');
+  const names={position:'위치',status:'기체 상태',land:'착륙 상태'};
+  const topics=d.stale.map(key=>names[key]+(d.ages?.[key]==null?' 미수신':' '+d.ages[key]+'초 지연'));
+  return '모니터 연결됨 · PX4 → ROS 2 데이터 대기 · '+topics.join(' / ');
  }
- if(d.armed===false&&d.gcsLost===true)return 'QGroundControl connection lost.';
- if(d.armed===false&&d.preflight===false)return 'PX4 preflight is pending. Check QGroundControl.';
  if(d.issue)return d.issue;
  if(d.active)return '';
- if(data.rows.length)return 'Flight log available. Export it or switch to Replay.';
- return 'Connected · ready for a flight script.';
+ if(data.rows.length)return '비행 기록이 끝났습니다. 다음 시동 전에 내보내거나 기록 재생을 누르세요.';
+ if(d.armed===false&&d.gcsLost===true)return '지상관제 연결 끊김 · QGroundControl에서 X500 연결을 확인하세요.';
+ if(d.armed===false&&d.preflight===false)return 'PX4 비행 준비 미완료 · QGroundControl의 경고를 확인하세요.';
+ return '연결됨 · 시동 대기 중입니다. 비행 코드를 선택하세요.';
 }
-let serverInstance='', pollFailures=0, rowCursor=0, skipPriorRecording=false;
+let serverInstance='', pollFailures=0;
 async function polling(token){
  if(token!==generation||!live)return;
  let delay=180;
  try{
-  const q=new URLSearchParams({run,start:rowCursor,limit:2000,instance:serverInstance});
+  const q=new URLSearchParams({run,start:data.rows.length,limit:2000,instance:serverInstance});
   const r=await fetch('/data?'+q,{cache:'no-store',signal:AbortSignal.timeout(3500)});
   if(!r.ok)throw Error();
   const d=await r.json();if(token!==generation)return;
   pollFailures=0;
   if(!launchPending&&d.launcher){launcher=d.launcher;renderLauncher()}
-  const restarted=Boolean(serverInstance&&d.instance&&d.instance!==serverInstance);
-  const changed=run!==d.run||restarted;
-  if(restarted)phaseState={};
-  if(d.active||d.armed===true||(run!==-1&&changed))skipPriorRecording=false;
-  if(changed){follow=true;run=d.run}
+  if(run!==d.run||(d.instance&&d.instance!==serverInstance)){follow=true;run=d.run}
   serverInstance=d.instance??'';
-  rowCursor=d.start+d.rows.length;
-  // A monitor opened by the launcher starts fresh unless a flight is already in progress.
-  if(!skipPriorRecording){
-   if(d.start===0)data.rows=[];
-   for(const row of d.rows)data.rows.push(row);
-   data.events=d.events;data.name=d.name;
-   if(follow)t=d.more?end(data):duration(data)
-  }
+  if(d.start===0)data.rows=[];
+  for(let row of d.rows)data.rows.push(row);
+  data.events=d.events;data.name=d.name;
+  if(follow)t=d.more?end(data):duration(data);
   if(d.more)delay=40;
-  const previousMode=phaseState.navState;
-  const [phase,detail]=observeFlightPhase(d,data.rows);
-  const modeLabel={4:'Hold',14:'Offboard active',18:'Landing'}[phaseState.navState];
-  if(previousMode!=null&&previousMode!==phaseState.navState&&modeLabel&&modeLabel!==phase)
-   addPhaseLog(modeLabel,'PX4 reported a mode change.');
-  showFlightPhase(phase,detail);
   notice(liveNotice(d));
   render()
  }catch{
   if(token!==generation)return;
   pollFailures++;
-  if(pollFailures>=2){
-   notice('Monitor server unavailable · reconnecting');
-   showFlightPhase('Monitor disconnected','Waiting for the local monitor connection.');
-  }
+  if(pollFailures>=2)notice('브라우저 → 모니터 서버 응답 없음 · 재연결 중');
   delay=Math.min(2000,250*2**(pollFailures-1))
  }
  if(token===generation)setTimeout(()=>polling(token),delay)
 }
-function openLive(fromLauncher=false){
+$('live').onclick=()=>{
  if(location.protocol==='file:'||!['127.0.0.1','localhost'].includes(location.hostname)){
-  playing=false;render();notice('Run Start_X500_Live.cmd to open the live monitor.');return
+  playing=false;render();notice('실시간 연결은 Ubuntu에서 두 파일을 같은 폴더에 두고 ROS 2 환경에서 python3 x500_display.py 를 실행한 뒤 http://127.0.0.1:8765/#live 로 접속하세요. 현재 화면은 저장된 기록입니다.');return
  }
  if(live)return;
  live=true;playing=false;follow=true;run=-1;data=emptyFlight();
- serverInstance='';pollFailures=0;rowCursor=0;skipPriorRecording=fromLauncher;
- phaseState={};
- if(!displayedPhase){$('phase-label').textContent='Connecting to monitor…';}
- $('hover-review').checked=false;t=0;notice('Connecting to monitor…');render();polling(++generation)
-}
-$('live').onclick=()=>openLive();
+ serverInstance='';pollFailures=0;
+ $('hover-review').checked=false;t=0;notice('모니터 서버 연결 확인 중');render();polling(++generation)
+};
 document.addEventListener('keydown',e=>{if(/INPUT|BUTTON|SELECT/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();if(data.rows.length)toggle()}else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(t+(e.key==='ArrowRight'?.1:-.1))}});
-window.addEventListener('resize',render);
-renderLauncher();render();
-document.fonts.ready.then(render);
-if(location.hash==='#live')openLive(true)
+window.addEventListener('resize',render);renderLauncher();render();if(location.hash==='#live')$('live').click()
 </script></html>

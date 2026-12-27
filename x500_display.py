@@ -84,8 +84,6 @@ class Monitor:
         self.preflight = None
         self.gcs_lost = None
         self.landed = False
-        self.nav_state = None
-        self.failsafe = None
         self.offboard = False
         self.target_z = None
         self.ground = None
@@ -94,7 +92,7 @@ class Monitor:
         self.active = False
         self.events = {}
         self.rows = []
-        self.issue = "Waiting for the pre-arm position."
+        self.issue = "시동 전 위치 수신 대기"
         self.name = "X500 SITL"
 
     def update(self, topic, msg):
@@ -109,9 +107,7 @@ class Monitor:
                 self.preflight = getattr(msg, "pre_flight_checks_pass", None)
                 self.gcs_lost = getattr(msg, "gcs_connection_lost", None)
                 armed = msg.arming_state == 2
-                self.nav_state = msg.nav_state
-                self.failsafe = msg.failsafe
-                self.offboard = self.nav_state == 14
+                self.offboard = msg.nav_state == 14
                 if not armed or not self.offboard:
                     self.target_z = None
                 if armed and self.armed is False:
@@ -123,12 +119,12 @@ class Monitor:
                         self.t0 = msg.armed_time
                     self.name = time.strftime("SITL %Y-%m-%d %H-%M-%S")
                     self.active = self.ground is not None and now-self.ground[2] < 1
-                    self.issue = "" if self.active else "Pre-arm position unavailable. Waiting for the next flight."
+                    self.issue = "" if self.active else "시동 전 위치 없음 · 다음 비행 대기"
                     if self.active:
                         self.origin, self.resets, _ = self.ground
                     self.ground = None
                 elif armed and self.armed is None:
-                    self.issue = "Connected during flight. Recording starts at the next arming."
+                    self.issue = "비행 중 연결됨 · 다음 시동부터 기록"
                 if not armed:
                     self.disarmed_stamp = msg.timestamp
                 self.armed = armed
@@ -139,7 +135,7 @@ class Monitor:
                         self.mark("disarm", msg.timestamp)
                         self.active = False
                     if msg.failsafe:
-                        self.issue = "PX4 failsafe detected."
+                        self.issue = "PX4 failsafe 감지"
             elif topic == "land":
                 self.landed = msg.landed
                 if self.active and not msg.ground_contact:
@@ -162,7 +158,7 @@ class Monitor:
                 if (not valid or resets != self.resets or (self.rows and t < self.rows[-1][0])
                         or len(self.rows) >= 120000):
                     self.active = False
-                    self.issue = "Recording stopped. Check the position, timestamps, or sample limit."
+                    self.issue = "기록 중단 · 좌표, 시간 또는 기록 한도 확인"
                     return
                 row = sample(t,msg.x,msg.y,msg.z,msg.vz,msg.heading,self.origin)
                 target = None
@@ -188,9 +184,7 @@ class Monitor:
                         more=stop < len(self.rows), ages=ages,
                         events=dict(self.events), name=self.name, reference="prearm",
                         active=self.active, issue=self.issue, stale=stale,
-                        preflight=self.preflight, gcsLost=self.gcs_lost, armed=self.armed,
-                        navState=self.nav_state, failsafe=self.failsafe,
-                        landed=self.landed if "land" in self.last else None)
+                        preflight=self.preflight, gcsLost=self.gcs_lost, armed=self.armed)
 
     def ready_to_launch(self):
         with self.lock:
@@ -225,27 +219,27 @@ class FlightRunner:
     def start(self, name, arguments, source):
         if (not name.lower().endswith(".py") or len(name) > 100
                 or any(c in name for c in "/\\:") or not name.isprintable()):
-            raise ValueError("Choose a valid .py file.")
+            raise ValueError("유효한 .py 파일을 선택하세요.")
         try:
             argv = shlex.split(arguments)
             compile(source, name, "exec")
         except SyntaxError as error:
-            raise ValueError(f"Python syntax error on line {error.lineno} · {error.msg}") from error
+            raise ValueError(f"Python 문법 오류 · {error.lineno}행 · {error.msg}") from error
         except ValueError as error:
-            raise ValueError("Check the argument quoting or the Python file.") from error
+            raise ValueError("실행 인자의 따옴표 또는 Python 파일을 확인하세요.") from error
         if not self.monitor.ready_to_launch():
-            raise RuntimeError("Wait for the position of a landed, disarmed X500.")
+            raise RuntimeError("시동이 꺼진 X500의 지상 위치를 수신한 뒤 시작하세요.")
         try:
             models = subprocess.check_output(
                 ["gz", "model", "--list"], timeout=5, text=True, stderr=subprocess.DEVNULL,
             )
         except (OSError, subprocess.SubprocessError) as error:
-            raise RuntimeError("Check the Gazebo X500 SITL connection.") from error
+            raise RuntimeError("Gazebo X500 SITL 연결을 확인하세요.") from error
         with self.lock:
             if self.process is not None:
-                raise RuntimeError("A flight script is already running.")
+                raise RuntimeError("이미 비행 코드가 실행 중입니다.")
             if "x500_0" not in models.split() or not self.monitor.ready_to_launch():
-                raise RuntimeError("Confirm that Gazebo x500_0 is on the ground and ready.")
+                raise RuntimeError("지상에서 대기 중인 Gazebo x500_0을 확인하세요.")
             self.launch(name, argv, source)
 
     def launch(self, name, argv, source):
@@ -362,7 +356,7 @@ def make_handler(monitor, runner, port):
             except ValueError:
                 return self.send_error(400)
             if not 0 < size <= MAX_SCRIPT_BYTES:
-                return self.json(dict(error="Choose a nonempty Python file up to 1 MiB."), 400)
+                return self.json(dict(error="1 MiB 이하의 비어 있지 않은 Python 파일을 선택하세요."), 400)
             q = parse_qs(url.query)
             self.connection.settimeout(5)
             try:
@@ -375,7 +369,7 @@ def make_handler(monitor, runner, port):
             except RuntimeError as error:
                 return self.json(dict(error=str(error)), 409)
             except OSError:
-                return self.json(dict(error="Could not read or run the Python file."), 500)
+                return self.json(dict(error="Python 파일을 읽거나 실행할 수 없습니다."), 500)
             self.json(runner.snapshot(), 202)
 
         def log_message(self, *args):

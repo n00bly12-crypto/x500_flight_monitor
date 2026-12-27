@@ -2,12 +2,6 @@
 set -eo pipefail
 
 cd -- "$(dirname -- "$0")"
-port="${1:-8765}"
-if ! [[ "$port" =~ ^[0-9]{1,5}$ ]] || ((10#$port < 1024 || 10#$port > 65535)); then
-    echo "Choose a monitor port between 1024 and 65535." >&2
-    exit 1
-fi
-port=$((10#$port))
 source /opt/ros/humble/setup.bash
 source "$HOME/px4_ros2_ws/install/setup.bash"
 command -v MicroXRCEAgent >/dev/null || {
@@ -20,14 +14,9 @@ test -f x500_display.py && test -f X500_Monitor.html || {
 }
 
 runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
-uid=$(id -u)
-monitor_lock="$runtime_dir/x500-live-$uid"
-if [[ "$port" != 8765 ]]; then
-    monitor_lock+="-$port"
-fi
-exec 9>"$monitor_lock.lock"
+exec 9>"$runtime_dir/x500-live-$(id -u).lock"
 if ! flock -n 9; then
-    echo "[Monitor] Port $port already has an X500 Live supervisor."
+    echo "X500 Live is already supervised in this Ubuntu session."
     exit 0
 fi
 
@@ -52,19 +41,19 @@ while true; do
         fi
         if [[ -z "$(ss -H -lun 'sport = :8888')" ]]; then
             echo "Starting PX4 DDS Agent on UDP 8888."
-            flock -n -F "$runtime_dir/x500-dds-$uid.lock" MicroXRCEAgent udp4 -p 8888 9>&- &
+            MicroXRCEAgent udp4 -p 8888 9>&- &
             agent_pid=$!
         fi
     fi
     if [[ -z "$monitor_pid" ]] || ! kill -0 "$monitor_pid" 2>/dev/null; then
         if [[ -n "$monitor_pid" ]]; then
             wait "$monitor_pid" || true
-            echo "X500 monitor stopped. Checking TCP $port before restarting it."
+            echo "X500 monitor stopped. Checking TCP 8765 before restarting it."
             monitor_pid=
         fi
-        if [[ -z "$(ss -H -ltn "sport = :$port")" ]]; then
-            echo "Starting X500 monitor on http://127.0.0.1:$port/#live."
-            python3 -u x500_display.py --port "$port" 9>&- &
+        if [[ -z "$(ss -H -ltn 'sport = :8765')" ]]; then
+            echo "Starting X500 monitor on http://127.0.0.1:8765/#live."
+            python3 -u x500_display.py 9>&- &
             monitor_pid=$!
         fi
     fi
