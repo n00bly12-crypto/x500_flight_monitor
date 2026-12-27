@@ -84,8 +84,6 @@ class Monitor:
         self.preflight = None
         self.gcs_lost = None
         self.landed = False
-        self.nav_state = None
-        self.failsafe = None
         self.offboard = False
         self.target_z = None
         self.ground = None
@@ -109,9 +107,7 @@ class Monitor:
                 self.preflight = getattr(msg, "pre_flight_checks_pass", None)
                 self.gcs_lost = getattr(msg, "gcs_connection_lost", None)
                 armed = msg.arming_state == 2
-                self.nav_state = msg.nav_state
-                self.failsafe = msg.failsafe
-                self.offboard = self.nav_state == 14
+                self.offboard = msg.nav_state == 14
                 if not armed or not self.offboard:
                     self.target_z = None
                 if armed and self.armed is False:
@@ -188,9 +184,7 @@ class Monitor:
                         more=stop < len(self.rows), ages=ages,
                         events=dict(self.events), name=self.name, reference="prearm",
                         active=self.active, issue=self.issue, stale=stale,
-                        preflight=self.preflight, gcsLost=self.gcs_lost, armed=self.armed,
-                        navState=self.nav_state, failsafe=self.failsafe,
-                        landed=self.landed if "land" in self.last else None)
+                        preflight=self.preflight, gcsLost=self.gcs_lost, armed=self.armed)
 
     def ready_to_launch(self):
         with self.lock:

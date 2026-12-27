@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="x500-version" content="0.12.0">
+<meta name="x500-version" content="0.11.1">
 <meta name="x500-launch-token" content="<!-- launch-token -->">
 <title>X500 · PX4 Flight Monitor</title>
 <style>
@@ -73,19 +73,6 @@ summary { cursor: pointer }
   overflow-wrap: anywhere;
   font: .88rem/1.45 var(--font);
 }
-.flight-phase { margin-top: .8rem; padding: .55rem .75rem; border-left: 3px solid #888 }
-#phase-current { margin-bottom: .5rem }
-#phase-detail { display: block; color: var(--muted); font-size: .85rem }
-#phase-history {
-  margin: .5rem 0;
-  padding: 0;
-  overflow: auto;
-  max-height: 12rem;
-  list-style: none;
-  font-size: .85rem;
-}
-#phase-history li { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: .15rem 0 }
-#phase-history time { color: var(--muted) }
 #notice { margin: 0 0 1rem; padding-left: .65rem; border-left: 2px solid #888; font-size: .9rem }
 .views {
   display: grid;
@@ -176,16 +163,6 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3
 </details>
 <small id="launch-status" role="status"></small>
 <details id="flight-console" hidden><summary>Execution Output</summary><pre id="flight-output"></pre></details>
-<section class="flight-phase" aria-label="Observed flight phase" id="flight-phase" hidden>
-<div id="phase-current" role="status" aria-atomic="true">
-<small id="phase-context">Observed Flight Phase</small>
-<div><strong id="phase-label"></strong><span id="phase-detail"></span></div>
-</div>
-<details><summary>Phase Log <span id="phase-count"></span></summary>
-<ol id="phase-history" aria-label="Flight transitions, newest first"></ol>
-<button type="button" id="export-phases" disabled>Download Phase Log</button>
-</details>
-</section>
 </section>
 <div id="notice" hidden role="status"></div>
 <section class="views" id="views">
@@ -517,9 +494,6 @@ function evaluateHover(p){
 function render(){
  const a=data.rows, e=data.events, n=indexAt(a,t), p=a[n], D=duration(data), reached=k=>e[k]!=null&&t>=e[k];
  const review=hoverReview();
- $('flight-phase').hidden=!live&&!phaseHistory.length;
- const phaseContext=live?'Observed Flight Phase':'Last Observed Live Phase';
- if($('phase-context').textContent!==phaseContext)$('phase-context').textContent=phaseContext;
  const phase=!p?'Waiting for data':reached('disarm')?'Disarmed':reached('touch')?'Touchdown':reached('auto')?'Landing':!reached('lift')?'On ground':!review?'In flight':inBand(p)?'Hovering':'Moving';
  $('phase').textContent=phase;$('nav').textContent=!p?'':reached('disarm')?'DISARMED':reached('auto')?'AUTO LAND':data.reference==='setpoint'?'OFFBOARD':'ARMED';
  const reference=data.reference==='setpoint'?'Relative to the takeoff target':'Relative to the pre-arm position';
@@ -701,83 +675,6 @@ if(serverMode)setInterval(async()=>{
   if(!live&&!launchPending){launcher=state;renderLauncher()}
  }catch{}
 },1600);
-const phaseHistory=[];
-const phaseClock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-let phaseState={}, displayedPhase=null;
-function addPhaseLog(label,detail){
- const at=new Date(), entry={at:at.toISOString(),phase:label,detail};
- phaseHistory.push(entry);
- const item=document.createElement('li'), stamp=document.createElement('time'), name=document.createElement('span');
- stamp.dateTime=entry.at;stamp.textContent=phaseClock.format(at);
- name.textContent=label;item.title=detail;item.append(stamp,name);
- const history=$('phase-history');
- history.prepend(item);
- if(phaseHistory.length>300){phaseHistory.shift();history.lastElementChild.remove()}
- $('phase-count').textContent='('+phaseHistory.length+')';
- $('export-phases').disabled=false;
- return entry;
-}
-function showFlightPhase(label,detail){
- if(displayedPhase?.phase===label&&displayedPhase.detail===detail)return;
- displayedPhase=addPhaseLog(label,detail);
- $('phase-label').textContent=label;
- $('phase-detail').textContent=detail;
-}
-$('export-phases').onclick=()=>downloadFile(JSON.stringify(phaseHistory,null,2),'application/json','X500_Phase_Log.json');
-function observeFlightMotion(rows){
- const last=rows.at(-1);
- if(!last)return ['Airborne','Waiting for position samples.'];
- const previous=rows[indexAt(rows,last[0]-.6)];
- const dt=previous?last[0]-previous[0]:0;
- if(dt<.5||dt>1.2)return ['Airborne','Waiting for enough recent position samples.'];
- const climb=(last[3]-previous[3])/dt;
- const speed=Math.hypot(last[1]-previous[1],last[2]-previous[2])/100/dt;
- if(climb>(displayedPhase?.phase==='Climbing' ? .13 : .23))
-  return ['Climbing','Altitude is increasing.'];
- if(climb<-(displayedPhase?.phase==='Descending' ? .13 : .23))
-  return ['Descending','Altitude is decreasing.'];
- const steady=displayedPhase?.phase==='Holding position';
- if(Math.abs(climb)<(steady ? .16 : .10)&&speed<(steady ? .22 : .14))
-  return ['Holding position','Little vertical or horizontal movement over recent samples.'];
- return ['Moving in flight','The current position is changing.'];
-}
-function observeFlightPhase(d,rows){
- if(d.stale?.length)return ['Waiting for PX4 telemetry','Flight phases resume when position, status, and landing data are fresh.'];
- const scriptRunning=d.launcher?.running===true;
- if(scriptRunning&&!phaseState.scriptRunning&&d.armed===false){
-  phaseState.airborne=false;phaseState.completed=false;phaseState.wasArmed=false;
- }
- phaseState.scriptRunning=scriptRunning;
- const landed=d.landed??(d.armed===false||d.events.touch!=null||d.events.lift==null);
- if(d.armed===false&&d.navState===14&&phaseState.navState!==14)phaseState.completed=false;
- phaseState.navState=d.navState;
- if(d.armed===true){
-  if(!phaseState.wasArmed)phaseState.airborne=false;
-  phaseState.wasArmed=true;
-  phaseState.completed=false;
-  if(!landed)phaseState.airborne=true;
- }else if(d.armed===false&&landed&&phaseState.wasArmed){
-  phaseState.wasArmed=false;
-  phaseState.completed=true;
- }
- if(d.failsafe)return ['PX4 failsafe','PX4 reports an active failsafe.'];
- if(d.armed==null)return ['Waiting for PX4 telemetry','Waiting for vehicle arming status.'];
- if(!d.armed){
-  if(!landed)return ['Disarmed','Waiting for PX4 to confirm the landed state.'];
-  if(phaseState.completed)return ['Landed and disarmed','PX4 confirms the aircraft is on the ground and disarmed.'];
-  if(d.navState===14)return ['Offboard active','PX4 confirmed Offboard mode. The aircraft is disarmed.'];
-  if(d.preflight===false)return ['Preflight pending','PX4 preflight checks have not passed.'];
-  if(d.navState===4&&d.preflight===true)return ['Hold','PX4 preflight checks passed. Waiting for a mode change or arming.'];
-  return ['On ground','Waiting for a PX4 mode change or arming.'];
- }
- if(landed){
-  if(phaseState.airborne||d.events.touch!=null)return ['Touchdown','PX4 reports landed. Waiting for disarming.'];
-  return ['Armed on ground','PX4 confirms arming. Waiting for takeoff.'];
- }
- if(d.navState===18||(d.navState==null&&d.events.auto!=null))
-  return ['Landing','PX4 reports automatic landing mode.'];
- return observeFlightMotion(rows);
-}
 function liveNotice(d){
  if(d.stale.length){
   const names={position:'Position',status:'Vehicle status',land:'Landing state'};
@@ -802,9 +699,7 @@ async function polling(token){
   const d=await r.json();if(token!==generation)return;
   pollFailures=0;
   if(!launchPending&&d.launcher){launcher=d.launcher;renderLauncher()}
-  const restarted=Boolean(serverInstance&&d.instance&&d.instance!==serverInstance);
-  const changed=run!==d.run||restarted;
-  if(restarted)phaseState={};
+  const changed=run!==d.run||(d.instance&&d.instance!==serverInstance);
   if(d.active||d.armed===true||(run!==-1&&changed))skipPriorRecording=false;
   if(changed){follow=true;run=d.run}
   serverInstance=d.instance??'';
@@ -817,21 +712,12 @@ async function polling(token){
    if(follow)t=d.more?end(data):duration(data)
   }
   if(d.more)delay=40;
-  const previousMode=phaseState.navState;
-  const [phase,detail]=observeFlightPhase(d,data.rows);
-  const modeLabel={4:'Hold',14:'Offboard active',18:'Landing'}[phaseState.navState];
-  if(previousMode!=null&&previousMode!==phaseState.navState&&modeLabel&&modeLabel!==phase)
-   addPhaseLog(modeLabel,'PX4 reported a mode change.');
-  showFlightPhase(phase,detail);
   notice(liveNotice(d));
   render()
  }catch{
   if(token!==generation)return;
   pollFailures++;
-  if(pollFailures>=2){
-   notice('Monitor server unavailable · reconnecting');
-   showFlightPhase('Monitor disconnected','Waiting for the local monitor connection.');
-  }
+  if(pollFailures>=2)notice('Monitor server unavailable · reconnecting');
   delay=Math.min(2000,250*2**(pollFailures-1))
  }
  if(token===generation)setTimeout(()=>polling(token),delay)
@@ -843,8 +729,6 @@ function openLive(fromLauncher=false){
  if(live)return;
  live=true;playing=false;follow=true;run=-1;data=emptyFlight();
  serverInstance='';pollFailures=0;rowCursor=0;skipPriorRecording=fromLauncher;
- phaseState={};
- if(!displayedPhase){$('phase-label').textContent='Connecting to monitor…';}
  $('hover-review').checked=false;t=0;notice('Connecting to monitor…');render();polling(++generation)
 }
 $('live').onclick=()=>openLive();
