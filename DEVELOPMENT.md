@@ -2,11 +2,13 @@
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.11.1 build, and the published v0.12.0 source. The original ZIP and intermediate requests establish the order below. Version numbers are recorded where they appeared in the application.
 
-## 1. The hover exercise and first dashboard
+## 1. v0.10.0 · The hover exercise and blue dashboard
 
 The first use case was a 2 m hover in PX4 SITL with Gazebo. The Python controller reads fresh ROS 2 telemetry, checks that the vehicle is in Hold, landed and disarmed, and verifies PX4 preflight status. It streams `OffboardControlMode` before requesting Offboard and begins publishing a position `TrajectorySetpoint` once PX4 confirms the mode. The target keeps the initial north and east coordinates and subtracts 2 m from the Down coordinate. After arming, the hover exercise requires five continuous seconds within 20 cm of the target altitude and 35 cm of the horizontal target. The script then requests a SITL landing and checks that PX4 reports landed and disarmed.
 
 The flight-analysis report supplied the reference for three plots covering relative altitude, vertical speed, and horizontal offset. The earlier ZIP contains a Korean-language dashboard with a dark blue palette, a bundled hover replay, and two trajectory views. It puts four large readings with small trend plots in a strip above the maps. The hover check fills a third panel next to the 3D and horizontal views on wide screens. The full time-series plots sit below. This layout presents the readings, flight position, and detailed evidence in three successive bands.
+
+The original build was unversioned. The [v0.10.0 archive](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.10.0) assigns it a retrospective version and uses the original blue stylesheet and Korean interface. The archive starts with an empty recording and can open exported JSON logs. Chrome checks covered the blue layout, replay, and live chart updates with simulated telemetry.
 
 ## 2. From one flight to a live monitor
 
