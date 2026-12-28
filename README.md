@@ -4,6 +4,25 @@ English · [한국어](README.ko.md)
 
 X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in-the-loop simulation. The Python bridge connects ROS 2 telemetry to the dashboard. The monitor displays the 3D trajectory, horizontal track, relative altitude, vertical speed, horizontal offset, and time airborne.
 
+**Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
+
+## Replay a sample flight
+
+1. Download [X500_Monitor.html](X500_Monitor.html) and the [synthetic 2 m hover log](docs/examples/synthetic-2m-hover.json). Use GitHub’s **Download raw file** button on each file page.
+2. Open the HTML in a browser, choose **Open Log**, and select the JSON file.
+3. Enable **2 m Hover Check** and use the timeline to inspect the climb, hover, and landing.
+
+This generated example has 170 position samples. The event times are scripted so you can check the replay controls without launching PX4 or Gazebo.
+
+| Time since arming | What you should see |
+| --- | --- |
+| 2 s | Lift-off marker and the start of the climb. |
+| 6–11 s | The altitude stays near 2 m. The hover check evaluates this interval once you reach Auto Land. |
+| 11 s | Auto Land marker. **Hover Check** reports **Passed** when enabled. |
+| 15 s / 17 s | Touchdown and disarm markers. |
+
+For a live flight, use **Export Log** to save your own telemetry, then open that JSON using the same steps.
+
 ## Run live
 
 1. Set up WSL Ubuntu 22.04 with ROS 2 Humble, the PX4 ROS message workspace at `~/px4_ros2_ws`, PX4-Autopilot with Gazebo, and Micro XRCE-DDS Agent. The launcher can open QGroundControl if its AppImage is installed in the Ubuntu home folder.
@@ -11,7 +30,7 @@ X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in
 3. Choose a trusted Python flight script in the monitor. The included `x500_hover.py` exposes separate **Preflight Check** and **Start SITL Flight** buttons. Use the launcher with a simulator isolated from real flight controllers.
 4. Open **Phase Log** to review and download the observed transitions. Use **Export Log** to save the sampled flight data for replay.
 
-Open `X500_Monitor.html` directly to replay an exported JSON log. Live telemetry and script launch require the local bridge.
+Live telemetry and script launch require the local bridge.
 
 ## Offboard control and flight phases
 
@@ -27,5 +46,23 @@ PX4’s **Offboard mode** lets the selected ROS 2 flight script send position ta
 The selected script owns the mission state machine. The included hover script checks that the X500 is on the ground, disarmed, and ready in Hold, then enters Offboard, arms, and climbs. It requests landing after five continuous seconds within the hover limits while airborne. It confirms landing and disarming, then restores Hold. Selecting a different script changes the mission sequence while the dashboard continues to observe PX4 telemetry and movement.
 
 See [the hover script](x500_hover.py), [the telemetry bridge](x500_display.py), and [the dashboard](X500_Monitor.html) for the implementation.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The monitor is waiting for PX4 telemetry | Check that Gazebo PX4 SITL and the Micro XRCE-DDS Agent are running and that the ROS 2 workspace is sourced. |
+| Preflight is pending or QGroundControl is disconnected | Read the preflight message in QGroundControl and confirm the simulator is landed and disarmed in Hold before starting the exercise. |
+| A saved live log opens without a hover result | Enable **2 m Hover Check** and seek past the Auto Land marker. The review needs the position samples from the preceding five seconds. |
+
+## Project files
+
+| Path | Role |
+| --- | --- |
+| [Start_X500_Live.cmd](Start_X500_Live.cmd) | Windows entry point for live mode. |
+| [start_x500_live.sh](start_x500_live.sh) | WSL supervisor for the DDS agent and Python bridge. |
+| [x500_display.py](x500_display.py) | ROS 2 telemetry bridge and local flight script launcher. |
+| [X500_Monitor.html](X500_Monitor.html) | Live dashboard and JSON replay viewer. |
+| [x500_hover.py](x500_hover.py) | 2 m SITL hover exercise, including preflight and landing checks. |
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for the decisions and verification behind the current release.
