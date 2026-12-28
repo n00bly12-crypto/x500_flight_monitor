@@ -1,4 +1,4 @@
-# X500 Live Flight Monitor
+# x500_live
 
 English · [한국어](README.ko.md)
 

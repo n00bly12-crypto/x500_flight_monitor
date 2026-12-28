@@ -1,4 +1,4 @@
-# X500 Flight Monitor development history
+# x500_live development history
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.11.1 build, and the published v0.12.0 source. The original ZIP and intermediate requests establish the order below. Version numbers are recorded where they appeared in the application.
 
@@ -8,7 +8,7 @@ The first use case was a 2 m hover in PX4 SITL with Gazebo. The Python controlle
 
 The flight-analysis report supplied the reference for three plots covering relative altitude, vertical speed, and horizontal offset. The earlier ZIP contains a Korean-language dashboard with a dark blue palette, a bundled hover replay, and two trajectory views. It puts four large readings with small trend plots in a strip above the maps. The hover check fills a third panel next to the 3D and horizontal views on wide screens. The full time-series plots sit below. This layout presents the readings, flight position, and detailed evidence in three successive bands.
 
-The original build was unversioned. The [v0.10.0 archive](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.10.0) assigns it a retrospective version and uses the original blue stylesheet and Korean interface. The archive starts with an empty recording and can open exported JSON logs. Chrome checks covered the blue layout, replay, and live chart updates with simulated telemetry.
+The original build was unversioned. The [v0.10.0 archive](https://github.com/n00bly12-crypto/x500_live/tree/history/v0.10.0) assigns it a retrospective version and uses the original blue stylesheet and Korean interface. The archive starts with an empty recording and can open exported JSON logs. Chrome checks covered the blue layout, replay, and live chart updates with simulated telemetry.
 
 ## 2. From one flight to a live monitor
 
@@ -41,7 +41,7 @@ A PDF-style trajectory export was explored during the redesign. The final simpli
 
 The versioned light dashboard opens with an empty recording. The charts show their axes, the readouts show dashes, and the maps show their grids. The little quadcopter remains visible at the origin so the 3D view still has a useful starting state. Its position and heading then follow the selected replay sample or live telemetry.
 
-The [v0.11.1 reconstruction](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.11.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
+The [v0.11.1 reconstruction](https://github.com/n00bly12-crypto/x500_live/tree/history/v0.11.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
 
 ## 4. How the dashboard is drawn
 
