@@ -6,6 +6,8 @@ X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in
 
 **Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
 
+> Use a Git checkout for the dashboard and live flight tools. The ZIP includes the guides and sample log.
+
 ## Replay a sample flight
 
 1. Download [X500_Monitor.html](X500_Monitor.html) and the [synthetic 2 m hover log](docs/examples/synthetic-2m-hover.json). Use GitHub’s **Download raw file** button on each file page.

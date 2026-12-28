@@ -6,6 +6,8 @@ X500 Live는 PX4 X500의 소프트웨어 인 더 루프(SITL) 시뮬레이션을
 
 **처음 실행하는 순서** · [샘플 비행 재생](#샘플-비행-재생) → [실시간 모니터 실행](#실시간-모니터-실행) · [Offboard와 비행 단계 확인](#offboard-제어와-비행-단계)
 
+> 대시보드와 실시간 비행 도구를 실행하려면 Git으로 저장소를 복제하세요. ZIP에는 안내 문서와 샘플 로그가 들어 있습니다.
+
 ## 샘플 비행 재생
 
 1. [X500_Monitor.html](X500_Monitor.html)과 [합성 2 m 호버링 로그](docs/examples/synthetic-2m-hover.json)를 내려받습니다. GitHub 파일 화면에서 각각 **Download raw file**을 누릅니다.

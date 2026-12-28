@@ -1,2 +1,8 @@
 *.cmd text eol=crlf
 *.sh text eol=lf
+
+# Exclude program files from generated ZIP and tar archives.
+*.py export-ignore
+*.html export-ignore
+*.cmd export-ignore
+*.sh export-ignore
