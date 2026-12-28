@@ -1,4 +1,4 @@
-# x500_live
+# X500 Live
 
 English · [한국어](README.ko.md)
 
