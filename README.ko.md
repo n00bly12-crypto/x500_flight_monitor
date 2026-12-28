@@ -1,4 +1,4 @@
-# x500_live
+# X500 Live
 
 [English](README.md) · 한국어
 
