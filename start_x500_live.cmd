@@ -10,7 +10,7 @@ $ErrorActionPreference='Stop'
 $bundle=Split-Path -Parent $env:X500_LAUNCHER
 $distro='Ubuntu-22.04'
 $view='live'
-Write-Host 'X500 Live v0.14.0'
+Write-Host 'X500 Live v0.5.0'
 $source=Join-Path $bundle 'x500_live.html'
 $sample=Join-Path $bundle 'x500_live.py'
 $supervisor=Join-Path $bundle 'x500_live.sh'

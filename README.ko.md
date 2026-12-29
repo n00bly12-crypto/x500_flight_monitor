@@ -1,4 +1,4 @@
-# X500 Live v0.14.0
+# X500 Live v0.5.0
 
 [English](README.md) · 한국어
 
@@ -14,7 +14,7 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 
 GitHub 소스 ZIP에는 실행 파일이 빠져 있습니다. PowerShell에서 아래 명령을 실행하세요.
 
-    git clone --branch v0.14.0 https://github.com/n00bly12-crypto/x500_live.git
+    git clone --branch v0.5.0 https://github.com/n00bly12-crypto/x500_live.git
     cd x500_live
     .\start_x500_live.cmd
 
@@ -38,7 +38,7 @@ GitHub 소스 ZIP에는 실행 파일이 빠져 있습니다. PowerShell에서 �
 
 ## 성능과 점검
 
-CPU 렌더링 중 Gazebo 시계가 멈추는 현상을 재현했습니다. WSLg에서 Intel Iris Xe를 사용하고 PX4 대화형 셸을 끈 뒤 두 카메라를 켜고 2 m 호버링을 두 번 연속 완료했습니다. 카메라당 약 8 FPS였고 위치 갱신 최대 간격은 각각 68 ms와 87 ms였습니다. [최적화 과정과 시험 범위](DEVELOPMENT.md#v0140)를 참고하세요.
+CPU 렌더링 중 Gazebo 시계가 멈추는 현상을 재현했습니다. WSLg에서 Intel Iris Xe를 사용하고 PX4 대화형 셸을 끈 뒤 두 카메라를 켜고 2 m 호버링을 두 번 연속 완료했습니다. 카메라당 약 8 FPS였고 위치 갱신 최대 간격은 각각 68 ms와 87 ms였습니다. [최적화 과정과 시험 범위](DEVELOPMENT.ko.md#v050)를 참고하세요.
 
 영상이 끊기면 **Flight**로 전환하고 Ubuntu에서 `grep GL_RENDERER ~/.gz/rendering/ogre.log`로 GPU 사용 여부를 확인하세요. 시험 환경에서는 D3D12가 표시되었습니다. 별도 터미널에서 Gazebo에 접근하려면 `export GZ_PARTITION=x500_live_$(id -u)`를 먼저 실행하세요. PX4 소스를 수정한 경우 PX4-Autopilot에서 `make px4_sitl`로 다시 빌드하세요.
 
@@ -92,4 +92,4 @@ PX4의 **Offboard 모드**에서는 선택한 ROS 2 비행 스크립트가 목�
 | [x500_live.html](x500_live.html) | 실시간 대시보드와 JSON 로그 재생 |
 | [flight_hover.py](flight_hover.py) | 사전 점검, 2 m 호버링, 착륙 확인을 포함한 SITL 실습 |
 
-현재 버전의 개발 과정과 검증 내역은 [DEVELOPMENT.md(영어)](DEVELOPMENT.md)를 참고하세요.
+현재 버전의 개발 과정과 검증 내역은 [개발 기록](DEVELOPMENT.ko.md)을 참고하세요.

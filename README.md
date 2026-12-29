@@ -1,4 +1,4 @@
-# X500 Live v0.14.0
+# X500 Live v0.5.0
 
 English · [한국어](README.ko.md)
 
@@ -14,7 +14,7 @@ Use an isolated simulator with no real flight controller connected. The Windows 
 
 Clone the release in PowerShell. GitHub source ZIPs omit the runnable files.
 
-    git clone --branch v0.14.0 https://github.com/n00bly12-crypto/x500_live.git
+    git clone --branch v0.5.0 https://github.com/n00bly12-crypto/x500_live.git
     cd x500_live
     .\start_x500_live.cmd
 
@@ -38,7 +38,7 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-Two consecutive 2 m hover tests with both cameras reached roughly 8 FPS per feed on Intel Iris Xe. The longest dashboard position gaps were 68 ms and 87 ms. [Read the optimization tests and limitations](DEVELOPMENT.md#v0140).
+Two consecutive 2 m hover tests with both cameras reached roughly 8 FPS per feed on Intel Iris Xe. The longest dashboard position gaps were 68 ms and 87 ms. [Read the optimization tests and limitations](DEVELOPMENT.md#v050).
 
 If both cameras stall, try **Flight** and check `grep GL_RENDERER ~/.gz/rendering/ogre.log` in Ubuntu. The tested GPU path reported D3D12. For manual Gazebo tools, first run `export GZ_PARTITION=x500_live_$(id -u)`. Rebuild with `make px4_sitl` inside PX4-Autopilot after changing PX4 source.
 
