@@ -1,0 +1,89 @@
+"""Latest-frame transport for Gazebo Harmonic. Never queue stale video."""
+import threading
+import time
+
+
+class Cameras:
+    def __init__(self):
+        self.frames = {}
+        self.ready = threading.Condition()
+        self.error = None
+        self.node = None
+        self.until = {}
+
+    def start(self):
+        try:
+            import cv2
+            import numpy as np
+            from gz.transport13 import Node
+            from gz.msgs10.image_pb2 import Image
+            cv2.setNumThreads(1)
+            self.node = Node()
+            self.callbacks = {}
+
+            def receiver(view):
+                def receive(msg):
+                    if not msg.width or not msg.height:
+                        return
+                    fmt = msg.DESCRIPTOR.fields_by_name['pixel_format_type'].enum_type
+                    kind = fmt.values_by_number[msg.pixel_format_type].name
+                    if kind not in ('RGB_INT8', 'BGR_INT8'):
+                        self.error = 'Unsupported image format: ' + kind
+                        return
+                    stride = msg.step or msg.width * 3
+                    raw = msg.data
+                    if len(raw) != stride * msg.height or stride < msg.width * 3:
+                        return
+                    pixels = np.frombuffer(raw, np.uint8).reshape(msg.height, stride)
+                    pixels = pixels[:, :msg.width*3].reshape(msg.height, msg.width, 3)
+                    if kind == 'RGB_INT8':
+                        pixels = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
+                    ok, jpg = cv2.imencode('.jpg', pixels, [cv2.IMWRITE_JPEG_QUALITY, 84])
+                    if ok:
+                        with self.ready:
+                            t = msg.header.stamp
+                            self.frames[view] = (time.monotonic_ns(), jpg.tobytes(), t.sec * 10**9 + t.nsec)
+                            self.ready.notify_all()
+                return receive
+
+            for view in ('front', 'down'):
+                self.callbacks[view] = receiver(view)
+
+            def manage():
+                # Keep transport operations outside the callback lock.
+                active = set()
+                while True:
+                    with self.ready:
+                        now = time.monotonic()
+                        wanted = {v for v, end in self.until.items() if end > now}
+                        if wanted == active:
+                            self.ready.wait_for(lambda: any(
+                                (self.until.get(v, 0) > time.monotonic()) != (v in active)
+                                for v in self.callbacks), .5)
+                            continue
+                    for v in active - wanted:
+                        if self.node.unsubscribe('/x500_live/' + v):
+                            active.remove(v)
+                            with self.ready:
+                                self.frames.pop(v, None)
+                    for v in wanted - active:
+                        if self.node.subscribe(Image, '/x500_live/' + v, self.callbacks[v]):
+                            active.add(v)
+                    if active != wanted:
+                        time.sleep(.25)
+
+            threading.Thread(target=manage, daemon=True).start()
+        except (ImportError, RuntimeError, OSError) as exc:
+            self.error = str(exc)
+            print('Camera backend unavailable:', exc)
+
+    def next_frame(self, view, after):
+        with self.ready:
+            self.until[view] = time.monotonic() + 1.5
+            self.ready.notify_all()
+            def fresh():
+                stamp = self.frames.get(view, (0,))[0]
+                return stamp != after and time.monotonic_ns() - stamp < 1_000_000_000
+            if self.ready.wait_for(fresh, 1.0):
+                return self.frames[view]
+        return None

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
+export X500_SIM_OWNER="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+export GZ_PARTITION="x500_live_$(id -u)"
 
 cd -- "$(dirname -- "$0")"
 port="${1:-8765}"
@@ -14,20 +16,17 @@ command -v MicroXRCEAgent >/dev/null || {
     echo "MicroXRCEAgent was not found in the Ubuntu PATH." >&2
     exit 1
 }
-test -f x500_display.py && test -f X500_Monitor.html || {
-    echo "Keep x500_display.py and X500_Monitor.html beside this launcher." >&2
+test -f x500_live.py && test -f x500_live.html || {
+    echo "Keep x500_live.py and x500_live.html beside this launcher." >&2
     exit 1
 }
 
 runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
 uid=$(id -u)
 monitor_lock="$runtime_dir/x500-live-$uid"
-if [[ "$port" != 8765 ]]; then
-    monitor_lock+="-$port"
-fi
 exec 9>"$monitor_lock.lock"
 if ! flock -n 9; then
-    echo "[Monitor] Port $port already has an X500 Live supervisor."
+    echo "[Monitor] An X500 Live supervisor is already running."
     exit 0
 fi
 
@@ -58,13 +57,19 @@ while true; do
     fi
     if [[ -z "$monitor_pid" ]] || ! kill -0 "$monitor_pid" 2>/dev/null; then
         if [[ -n "$monitor_pid" ]]; then
-            wait "$monitor_pid" || true
+            result=0
+            wait "$monitor_pid" || result=$?
+            if [[ "$result" == 42 ]]; then
+                monitor_pid=
+                echo "X500 Live stopped from the dashboard."
+                exit 0
+            fi
             echo "X500 monitor stopped. Checking TCP $port before restarting it."
             monitor_pid=
         fi
         if [[ -z "$(ss -H -ltn "sport = :$port")" ]]; then
             echo "Starting X500 monitor on http://127.0.0.1:$port/#live."
-            python3 -u x500_display.py --port "$port" 9>&- &
+            python3 -u x500_live.py --port "$port" 9>&- &
             monitor_pid=$!
         fi
     fi

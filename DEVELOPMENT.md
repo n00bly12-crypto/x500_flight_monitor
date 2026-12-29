@@ -66,12 +66,53 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 ## 6. v0.13.0 · ArUco vision replay
 
 - Added a Vision Replay panel with its own video cursor, ArUco IDs and corners, and a timestamped detection event list. It opens an embedded demo or a matching video and JSON pair.
-- Generated a 7.2-second WebM and ran OpenCV ArUco on the encoded video. The result contains 144 frames and records marker loss at 3.55 s and reacquisition at 4.85 s. The source clip and generator are in [vision_demo](vision_demo).
+- Generated a 7.2-second WebM and ran OpenCV ArUco on the encoded video. The result contains 144 frames and records marker loss at 3.55 s and reacquisition at 4.85 s. The source clip and generator are in [vision_demo](https://github.com/n00bly12-crypto/x500_live/tree/11bc0c8154e9f24ee38f4fe6d4f27b574394b9ca/vision_demo).
 - Chrome checks covered playback, seeking back across marker loss, missing-result expiry, detection JSON download, and existing flight replay. The local monitor also served the updated HTML and returned live telemetry.
 
-## Verification and GitHub record
+## Earlier verification and GitHub record
 
 - The original ZIP's dashboard matches the earlier unpacked HTML. A saved SITL JSON capture contains position samples and lift-off, land-mode, touchdown, and disarm markers.
 - The v0.11.1 reconstruction was opened in Chrome. Startup showed the drone at the origin with an empty recording. Importing a synthetic flight and seeking through it moved the drone with the replay position and heading.
 - Chrome tests for v0.12.0 used simulated telemetry to cover Offboard, arming, motion, touchdown, disarming, failsafe, disconnection, recovery, and phase-log download. Python checks verified the bridge's telemetry fields. The entire v0.12.0 sequence still needs a live run with Gazebo and QGroundControl.
 - The first publication on GitHub imported v0.12.0, added the project documentation, and enforced the correct checkout line endings for the Windows and WSL launchers. This retrospective records work that happened before those commits.
+
+## v0.14.0
+
+### Why the clock stalled
+
+The browser was still answering requests while the Gazebo world clock stopped advancing. In this lockstep setup, PX4 waits for simulation time. A stalled renderer can therefore delay position, status and landing messages together. The dashboard then reports stale telemetry. An offset change in a PX4 log alone cannot identify the source of a pause.
+
+We compared Gazebo `/world/default/clock` stamps against monotonic wall time, inspected PX4 ULog timesync and position records, and measured image loads and position changes in Chrome. The live runs used Windows, WSL Ubuntu 22.04, ROS 2 Humble, Gazebo Harmonic, QGroundControl, and the bundled 2 m hover script. Both 480 × 270 cameras targeted 8 Hz each. The first run lost its browser logger after launch and served only as a camera-off comparison.
+
+| Experiment | Observation | Decision |
+| --- | --- | --- |
+| Hidden PX4 shell with closed input | The interactive prompt repeated until its redirected output reached 148 MB. | Launch the built SITL binary with `-d`. This removed the prompt loop. Camera stalls persisted. |
+| OGRE with forced CPU rendering and four workers | Three wall seconds advanced by 0.188, 0.252 and 0.272 simulated seconds. The longest observed position gap was 1,635 ms. The hover script requested landing after stale data. | Investigate the renderer and retain the flight checks. |
+| CPU rendering with no worker threads | The world clock froze for over 30 seconds. | Stop the frozen local test and reject this setting. |
+| Headless OGRE 2 on CPU | Hover and landing completed, but the world ran at roughly 0.37× real time. | Test host GPU acceleration. |
+| OGRE on WSLg with D3D12 | The renderer log identified Intel Iris Xe. The clock advanced near 1× during both hovers. | Remove forced software rendering. Keep the server-only Gazebo configuration and browser display. |
+
+### Two consecutive GPU runs
+
+Both runs used **Stacked** through takeoff, hover and landing. Both exited with code 0, disarmed and restored Hold. The numbers below measure browser update intervals, not end-to-end sensor latency.
+
+| Run | Front / down image loads | Longest position gap | Longest front / down gap |
+| --- | --- | --- | --- |
+| 1 | 230 / 230 | 68 ms | 225 / 225 ms |
+| 2 | 232 / 232 | 87 ms | 226 / 313 ms |
+
+Each observation window lasted about 29 seconds including launch preparation. Both cameras averaged about 8 FPS. These are short hover tests on one PC. Long missions, other GPUs and external vision workloads remain unverified.
+
+### Display and transport changes
+
+- Reuse HTTP connections and request active telemetry on a roughly 40 ms cycle. Retry stalled requests sooner. Fetch the script console less often and limit chart refreshes while retaining position samples for export.
+- Cache flight bounds, limit trail drawing, and combine pending canvas redraws. In a separate 14-second synthetic telemetry test with Gazebo cameras, visible position updates rose from 126 to 328. The maximum gap fell from 150 to 67 ms.
+- Subscribe to visible feeds on demand. Use Gazebo timestamps to pair the two images, with a 75 ms limit when one arrives late. Keep up to 15 seconds of compressed frames for Camera Replay. The previous ArUco demo remains in Git history.
+- Trim decorative scenery, skip the vehicle's detailed visuals in onboard cameras and keep physics geometry intact. Keep the generated world in a private overlay and isolate Gazebo traffic by partition.
+
+### Checking a new machine
+
+1. Run `start_x500_live.cmd`. Select Stacked and check for **2/2 LIVE**. In WSL, inspect `grep GL_RENDERER ~/.gz/rendering/ogre.log`. The host driver determines which renderer WSLg makes available.
+2. In an isolated SITL session choose `flight_hover.py`. Run **Preflight Check**, then **Start SITL Flight**. Watch the live phase and camera rates. To inspect the simulator independently, run `export GZ_PARTITION=x500_live_$(id -u)` followed by `gz topic -e -t /world/default/stats`.
+3. If simulation time slows, compare **Flight** with **Stacked** and check for other camera subscribers. If the clock stays steady, inspect DDS freshness and dashboard timing separately. Preserve the stale-data checks.
+4. After landing and disarm, export the log and press **Stop X500 Live**. Wait for **Stopped** before closing the tab. Closing a browser tab does not shut down Gazebo, PX4, or the monitor.

@@ -3,15 +3,17 @@ setlocal
 set "X500_LAUNCHER=%~f0"
 powershell.exe -NoProfile -Command "$text=[IO.File]::ReadAllText($env:X500_LAUNCHER); $marker=':x500-powershell'; & ([scriptblock]::Create($text.Substring($text.LastIndexOf($marker)+$marker.Length)))"
 set "X500_EXIT=%ERRORLEVEL%"
-if not "%X500_EXIT%"=="0" pause
+if not "%X500_EXIT%"=="0" if not "%X500_EXIT%"=="143" pause
 exit /b %X500_EXIT%
 :x500-powershell
 $ErrorActionPreference='Stop'
 $bundle=Split-Path -Parent $env:X500_LAUNCHER
 $distro='Ubuntu-22.04'
-$source=Join-Path $bundle 'X500_Monitor.html'
-$sample=Join-Path $bundle 'x500_display.py'
-$supervisor=Join-Path $bundle 'start_x500_live.sh'
+$view='live'
+Write-Host 'X500 Live v0.14.0'
+$source=Join-Path $bundle 'x500_live.html'
+$sample=Join-Path $bundle 'x500_live.py'
+$supervisor=Join-Path $bundle 'x500_live.sh'
 foreach($file in $source,$sample,$supervisor){
     if(-not (Test-Path -LiteralPath $file -PathType Leaf)){
         throw "Missing $([IO.Path]::GetFileName($file)). Extract the files together before running this CMD."
@@ -24,13 +26,15 @@ if($LASTEXITCODE -ne 0 -or -not $folder){throw 'WSL could not open this folder.'
 $ros='source /opt/ros/humble/setup.bash && source ~/px4_ros2_ws/install/setup.bash'
 & wsl.exe -d $distro --cd $bundle --exec bash -c ($ros+" && python3 -c 'import rclpy, px4_msgs.msg'")
 if($LASTEXITCODE -ne 0){throw 'Ubuntu 22.04, ROS 2 Humble or the PX4 ROS workspace is not ready.'}
+    & wsl.exe -d $distro --exec python3 -c 'import cv2, gz.transport13, gz.msgs10.image_pb2'
+    if($LASTEXITCODE -ne 0){throw 'Camera packages unavailable. Check the OpenCV and Gazebo Python packages in Ubuntu.'}
 Write-Host '[ROS 2] Humble and the PX4 message workspace are ready.'
 
 $matchesHtml={
     param($port,$expected)
     try {
         $response=Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port/" -TimeoutSec 2
-        $served=[string]$response.Content
+        $served=[Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
         $marker=[regex]::Match($served,'<meta name=\x22x500-launch-token\x22 content=\x22([A-Za-z0-9_-]{43})\x22>')
         return $marker.Success -and [string]::Equals(
             $served,$expected.Replace('<!-- launch-token -->',$marker.Groups[1].Value),
@@ -41,31 +45,37 @@ $matchesHtml={
 
 $listeners=@(& wsl.exe -d $distro --exec ss -H -ltnp)
 $windowsPorts=@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort)
-& wsl.exe -d $distro --exec pgrep -f '^bash +(\./)?start_x500_live\.sh( +8765)?$' | Out-Null
+& wsl.exe -d $distro --exec pgrep -f '^bash +(\./)?x500_live\.sh( +8765)?$' | Out-Null
 $defaultClaimed=$LASTEXITCODE -eq 0
 $freePort=$null
 $reusePort=$null
 foreach($port in 8765..8774){
     $listener=$listeners | Where-Object {$_ -match (':'+$port+'\s')} | Select-Object -First 1
-    if($listener){
-        if($listener -match 'pid=(\d+)'){
-            $monitorPid=$Matches[1]
-            $cwd=& wsl.exe -d $distro --exec readlink -f "/proc/$monitorPid/cwd"
-            if("$cwd" -ceq "$folder" -and (& $matchesHtml $port $html)) {
-                $reusePort=$port
-                break
-            }
+    if($listener -or $windowsPorts -contains $port){
+        # Match the served dashboard directly. WSL paths may contain non-ASCII characters.
+        if(& $matchesHtml $port $html){
+            $reusePort=$port
+            break
+        }
+        try {
+            $busy=Invoke-RestMethod -Uri "http://127.0.0.1:$port/data?limit=1" -TimeoutSec 2
+        } catch { $busy=$null }
+        if($busy.reference -eq 'prearm' -and $null -ne $busy.launcher){
+            throw "X500 Live already has another build on port $port. Use that dashboard or stop it when idle before switching versions."
         }
         continue
     }
     if($port -eq 8765 -and $defaultClaimed){continue}
     if($null -eq $freePort -and $windowsPorts -notcontains $port){$freePort=$port}
 }
+if($defaultClaimed -and $null -eq $reusePort){
+    throw 'An X500 Live supervisor is starting. Wait for the current dashboard instead of opening a second server.'
+}
 if($null -eq $reusePort -and $null -eq $freePort){
     throw 'No free monitor port was found from 8765 to 8774.'
 }
 $port=if($null -ne $reusePort){$reusePort}else{$freePort}
-$url="http://127.0.0.1:$port/#live"
+$url="http://127.0.0.1:$port/#$view"
 if($null -eq $reusePort -and $port -ne 8765){
     $current=$null
     try{$current=Invoke-RestMethod -Uri 'http://127.0.0.1:8765/data?limit=1' -TimeoutSec 2}catch{}
@@ -74,26 +84,39 @@ if($null -eq $reusePort -and $port -ne 8765){
     }
 }
 
-function Start-Ubuntu($command){
-    Start-Process -FilePath wsl.exe -ArgumentList @('-d',$distro,'--exec','bash','-lc',('"'+$command+'"')) -WindowStyle Hidden
+function Start-Ubuntu($component){
+    Start-Process -FilePath wsl.exe -ArgumentList @('-d',$distro,'--cd',('"'+$bundle+'"'),'--exec','bash','./x500_component.sh',$component) -WindowStyle Hidden
 }
 Write-Host '[2/3] Checking PX4 SITL, QGroundControl and DDS'
+$uidLinux=(& wsl.exe -d $distro --exec id -u).Trim()
+if($uidLinux -notmatch '^\d+$'){throw 'Could not determine Ubuntu user ID.'}
+$topics=@(& wsl.exe -d $distro --exec env "GZ_PARTITION=x500_live_$uidLinux" gz topic -l)
+if($LASTEXITCODE -ne 0){throw 'Cannot check Gazebo. Check gz topic -l in Ubuntu.'}
+$hasWorld=[bool]($topics -match '^/world/.*/clock$')
 & wsl.exe -d $distro --exec pgrep -x px4 | Out-Null
-if($LASTEXITCODE -eq 0){Write-Host '[PX4] Reusing the running simulator.'}
-else{
-    Write-Host '[PX4] Starting Gazebo X500 SITL.'
-    Start-Ubuntu 'cd ~/PX4-Autopilot && make px4_sitl gz_x500'
+if($hasWorld -ne ($LASTEXITCODE -eq 0)){
+    throw 'PX4 and the X500 world are not paired. Use the Stop X500 Live button when idle, then reopen this launcher.'
+}
+& wsl.exe -d $distro --exec pgrep -x px4 | Out-Null
+if($LASTEXITCODE -eq 0 -or ($topics -match '^/world/.*/clock$')){
+    if($topics -notcontains '/x500_live/front' -or $topics -notcontains '/x500_live/down'){
+        throw 'Close the current PX4 SITL and Gazebo session before starting X500 Live.'
+    }
+    Write-Host '[PX4] Reusing the dual camera simulator.'
+}else{
+    Write-Host '[PX4] Starting X500 Live.'
+    Start-Process -FilePath wsl.exe -ArgumentList @('-d',$distro,'--cd',('"'+$bundle+'"'),'--exec','bash','./launch_field.sh') -WindowStyle Hidden
 }
 & wsl.exe -d $distro --exec pgrep -ix 'QGroundControl|QGroundControl-' | Out-Null
 if($LASTEXITCODE -eq 0){Write-Host '[QGroundControl] Already running.'}
 else{
     & wsl.exe -d $distro --exec bash -lc 'test -x ~/QGroundControl-x86_64.AppImage'
-    if($LASTEXITCODE -eq 0){Start-Ubuntu 'exec ~/QGroundControl-x86_64.AppImage'}
+    if($LASTEXITCODE -eq 0){Start-Ubuntu 'qgc'}
     else{Write-Host '[QGroundControl] AppImage was not found in the Ubuntu home folder.'}
 }
 
 $openDashboard={
-    param($port,$expected,$probe)
+    param($port,$expected,$probe,$view)
     $probePage=[scriptblock]::Create($probe)
     $address="http://127.0.0.1:$port"
     $deadline=[DateTime]::UtcNow.AddSeconds(45)
@@ -104,7 +127,7 @@ $openDashboard={
             try{
                 $state=Invoke-RestMethod -Uri "$address/data?limit=1" -TimeoutSec 2
                 if($state.reference -eq 'prearm' -and $null -ne $state.stale -and $state.stale.Count -eq 0){
-                    Start-Process "$address/#live"
+                    Start-Process "$address/#$view"
                     return
                 }
             }catch{}
@@ -112,21 +135,21 @@ $openDashboard={
         Start-Sleep -Seconds 1
     }
     if($pageReady -and (& $probePage $port $expected)){
-        Start-Process "$address/#live"
+        Start-Process "$address/#$view"
     }
 }
 
 if($null -ne $reusePort){
     Write-Host "[3/3] Opening this folder's monitor at $url"
-    & $openDashboard $port $html ($matchesHtml.ToString())
+    & $openDashboard $port $html ($matchesHtml.ToString()) $view
     exit 0
 }
 if($port -ne 8765){Write-Host "[Display] This folder will use port $port."}
 Write-Host "[3/3] Starting the DDS Agent and live monitor at $url"
 Write-Host 'The dashboard opens when telemetry arrives. Keep this window open.'
-$browserJob=Start-Job -ScriptBlock $openDashboard -ArgumentList $port,$html,($matchesHtml.ToString())
+$browserJob=Start-Job -ScriptBlock $openDashboard -ArgumentList $port,$html,($matchesHtml.ToString()),$view
 try{
-    & wsl.exe -d $distro --cd $bundle --exec bash ./start_x500_live.sh "$port"
+    & wsl.exe -d $distro --cd $bundle --exec bash ./x500_live.sh "$port"
     $status=$LASTEXITCODE
 }finally{
     Remove-Job -Job $browserJob -Force

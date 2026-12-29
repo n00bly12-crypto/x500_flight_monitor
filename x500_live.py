@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """X500 SITL telemetry display and launcher for local Python flight scripts."""
 import argparse
+from pov import Cameras
 import csv
 import json
 import math
@@ -16,7 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-PAGE = Path(__file__).with_name("X500_Monitor.html")
+import sitl_guard
+import stop_x500_live
+
+PAGE = Path(__file__).with_name("x500_live.html")
 MAX_SCRIPT_BYTES = 1024 * 1024
 MAX_BATCH_ROWS = 2000
 TELEMETRY_TIMEOUTS = {"position": 1.0, "status": 2.5, "land": 3.0}
@@ -80,6 +84,7 @@ class Monitor:
         self.lock = threading.Lock()
         self.last = {}
         self.armed = None
+        self.disarmed = False
         self.disarmed_stamp = 0
         self.preflight = None
         self.gcs_lost = None
@@ -108,6 +113,7 @@ class Monitor:
             if topic == "status":
                 self.preflight = getattr(msg, "pre_flight_checks_pass", None)
                 self.gcs_lost = getattr(msg, "gcs_connection_lost", None)
+                self.disarmed = msg.arming_state == 1
                 armed = msg.arming_state == 2
                 self.nav_state = msg.nav_state
                 self.failsafe = msg.failsafe
@@ -192,10 +198,18 @@ class Monitor:
                         navState=self.nav_state, failsafe=self.failsafe,
                         landed=self.landed if "land" in self.last else None)
 
+    def launch_error(self):
+        state = self.snapshot(-1, 0, limit=0)
+        if state["stale"]:
+            topics = ", ".join(f"{key} ({state['ages'][key]} s)" if state['ages'][key] is not None
+                               else f"{key} (missing)" for key in state["stale"])
+            return "Waiting for fresh PX4 data: " + topics + ". Check simulation speed and DDS."
+        return "Wait for the position of a landed, disarmed X500."
+
     def ready_to_launch(self):
         with self.lock:
             now = time.monotonic()
-            return (self.armed is False and self.landed and self.ground is not None
+            return (self.disarmed and self.armed is False and self.landed and self.ground is not None
                     and now - self.ground[2] < 1
                     and now - self.last.get("status", -math.inf) < 2.5
                     and now - self.last.get("land", -math.inf) < 3)
@@ -205,6 +219,7 @@ class FlightRunner:
     def __init__(self, monitor):
         self.monitor = monitor
         self.lock = threading.Lock()
+        self.stopping = False
         self.process = None
         self.log = None
         self.name = ""
@@ -233,22 +248,18 @@ class FlightRunner:
             raise ValueError(f"Python syntax error on line {error.lineno} · {error.msg}") from error
         except ValueError as error:
             raise ValueError("Check the argument quoting or the Python file.") from error
-        if not self.monitor.ready_to_launch():
-            raise RuntimeError("Wait for the position of a landed, disarmed X500.")
-        try:
-            models = subprocess.check_output(
-                ["gz", "model", "--list"], timeout=5, text=True, stderr=subprocess.DEVNULL,
-            )
-        except (OSError, subprocess.SubprocessError) as error:
-            raise RuntimeError("Check the Gazebo X500 SITL connection.") from error
-        with self.lock:
-            if self.process is not None:
-                raise RuntimeError("A flight script is already running.")
-            if "x500_0" not in models.split() or not self.monitor.ready_to_launch():
-                raise RuntimeError("Confirm that Gazebo x500_0 is on the ground and ready.")
-            self.launch(name, argv, source)
+        with sitl_guard.reserve() as slot:
+            with self.lock:
+                if self.process is not None:
+                    raise RuntimeError("A flight script is already running.")
+            note = sitl_guard.prepare(self.monitor, argv)
+            with self.lock:
+                if self.stopping:
+                    raise RuntimeError("X500 Live is stopping.")
+                sitl_guard.ground(self.monitor)
+                self.launch(name, argv, source, slot.fileno(), note)
 
-    def launch(self, name, argv, source):
+    def launch(self, name, argv, source, slot_fd, note):
         directory = tempfile.TemporaryDirectory(prefix="x500-flight-")
         script = Path(directory.name) / name
         log = script.with_suffix(".log")
@@ -257,8 +268,10 @@ class FlightRunner:
         try:
             script.write_bytes(source)
             with log.open("wb") as output:
+                output.write(note.encode())
+                output.flush()
                 process = subprocess.Popen(
-                    [sys.executable, "-u", str(script), *argv], env=env,
+                    [sys.executable, "-u", str(script), *argv], env=env, pass_fds=(slot_fd,),
                     stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                 )
         except OSError:
@@ -308,13 +321,18 @@ def subscribe(monitor):
     return rclpy, node
 
 
-def make_handler(monitor, runner, port):
+def make_handler(monitor, runner, port, cameras):
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     launch_token = secrets.token_urlsafe(32).encode("ascii")
     instance = secrets.token_hex(8)
     html = PAGE.read_bytes().replace(b"<!-- launch-token -->", launch_token)
 
     class Handler(BaseHTTPRequestHandler):
+        # Reuse localhost connections across video frames and telemetry samples.
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+        timeout = 10
+
         def reply(self, body, mime, status=200):
             self.send_response(status)
             self.send_header("Content-Type", mime+"; charset=utf-8")
@@ -331,8 +349,36 @@ def make_handler(monitor, runner, port):
             url = urlsplit(self.path)
             if self.headers.get("Host") not in hosts:
                 return self.send_error(403)
-            if url.path in ("/", "/X500_Monitor.html"):
+            if url.path in ("/", "/x500_live.html", "/X500_Monitor.html"):
                 return self.reply(html, "text/html")
+            if url.path in ("/camera/front", "/camera/down"):
+                view = url.path.rsplit("/", 1)[1]
+                try:
+                    after = int(parse_qs(url.query).get("after", ["0"])[0])
+                except ValueError:
+                    return self.send_error(400)
+                if cameras.error:
+                    return self.json({"error": cameras.error}, 503)
+                frame = cameras.next_frame(view, after)
+                if not frame:
+                    self.send_response(204)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                stamp, jpg, sim_ns = frame
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                self.send_header("X-Frame", str(stamp))
+                self.send_header("X-Sim-Ns", str(sim_ns))
+                self.send_header("Content-Length", str(len(jpg)))
+                self.end_headers()
+                try:
+                    self.wfile.write(jpg)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
             if url.path == "/launcher":
                 return self.json(dict(runner.snapshot(), launchToken=launch_token.decode("ascii")))
             if url.path != "/data":
@@ -345,16 +391,40 @@ def make_handler(monitor, runner, port):
                 return self.send_error(400)
             if q.get("instance", [instance])[0] != instance:
                 ident = -1
-            self.json(dict(monitor.snapshot(ident, index, limit),
-                           instance=instance, launcher=runner.snapshot()))
+            result = monitor.snapshot(ident, index, limit)
+            if q.get("launcher") != ["0"]:
+                result["launcher"] = runner.snapshot()
+            self.json(dict(result, instance=instance))
 
         def do_POST(self):
+            # An invalid upload may leave unread request bytes on the socket.
+            self.close_connection = True
             url = urlsplit(self.path)
             host = self.headers.get("Host")
             token = self.headers.get("X-Launch-Token", "").encode("utf-8")
             if (host not in hosts or self.headers.get("Origin") != f"http://{host}"
                     or not secrets.compare_digest(token, launch_token)):
                 return self.send_error(403)
+            if url.path == "/stop":
+                if self.headers.get("Content-Length", "0") != "0":
+                    return self.send_error(400)
+                with runner.lock:
+                    if runner.stopping:
+                        return self.json(dict(error="Shutdown already in progress."), 409)
+                    runner.stopping = True
+                try:
+                    if stop_x500_live.stop() != 0:
+                        raise RuntimeError("Some simulation processes did not exit.")
+                except Exception as error:
+                    with runner.lock:
+                        runner.stopping = False
+                    return self.json(dict(error=str(error)), 500)
+                try:
+                    self.json(dict(stopped=True))
+                    self.wfile.flush()
+                finally:
+                    self.server.stop_requested.set()
+                return
             if url.path != "/launch":
                 return self.send_error(404)
             try:
@@ -393,19 +463,26 @@ def main():
         print(json.dumps(convert(args.csv), separators=(",",":"), allow_nan=False))
         return
     monitor = Monitor()
-    handler = make_handler(monitor, FlightRunner(monitor), args.port)
+    cameras = Cameras()
+    cameras.start()
+    handler = make_handler(monitor, FlightRunner(monitor), args.port, cameras)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+        server.stop_requested = threading.Event()
         ros, node = subscribe(monitor)
+        monitor.node = node
         threading.Thread(target=server.serve_forever, daemon=True).start()
         print(f"X500 · http://127.0.0.1:{args.port}/#live   (Ctrl+C to exit)", flush=True)
         try:
-            ros.spin(node)
+            while not server.stop_requested.is_set() and ros.ok():
+                ros.spin_once(node, timeout_sec=0.15)
         except KeyboardInterrupt:
             pass
         finally:
             server.shutdown()
             node.destroy_node()
             ros.try_shutdown()
+        if server.stop_requested.is_set():
+            raise SystemExit(42)
 
 
 if __name__ == "__main__":
