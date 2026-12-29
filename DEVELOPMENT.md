@@ -1,6 +1,6 @@
 # X500 Flight Monitor development history
 
-X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.11.1 build, and the published v0.12.0 source. The original ZIP and intermediate requests establish the order below. Version numbers are recorded where they appeared in the application.
+X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.1 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. Version numbers are recorded where they appeared in the application.
 
 ## 1. The hover exercise and first dashboard
 
@@ -35,11 +35,11 @@ The visual redesign translated the interface to English and adopted a white back
 
 A PDF-style trajectory export was explored during the redesign. The final simplification removed the PDF export, the sample-log caption, and the fixed date and recording name from the header. The version badge shows the application version. **Export Log** saves telemetry as JSON for later replay, and **Download HTML** saves the monitor itself.
 
-### v0.11.1 · Empty startup with an idle drone
+### v0.2.1 · Empty startup with an idle drone
 
 The versioned light dashboard opens with an empty recording. The charts show their axes, the readouts show dashes, and the maps show their grids. The little quadcopter remains visible at the origin so the 3D view still has a useful starting state. Its position and heading then follow the selected replay sample or live telemetry.
 
-The [v0.11.1 reconstruction](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.11.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
+The [v0.2.1 reconstruction](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.2.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
 
 ## 4. How the dashboard is drawn
 
@@ -55,7 +55,7 @@ The bridge uses PX4's last valid position on the ground before arming as the liv
 
 The browser reads new rows in batches and redraws from the same recording for Live and Replay. Each canvas is scaled for the display's pixel density. Long trails are sampled for drawing while the retained samples remain available for export. These choices keep the maps, numeric readouts, and plots synchronized while playback or live telemetry moves the cursor.
 
-## 5. v0.12.0 · Live flight phases and transition log
+## 5. v0.3.0 · Live flight phases and transition log
 
 The user wanted to see when a new flight phase took over while retaining the ability to change the Python script frequently. The bridge exposed PX4 navigation mode, landed state, and failsafe status. The HTML uses those fields to recognize events such as Offboard, automatic landing, and touchdown. In the air it estimates climb, descent, movement, or position hold from recent positions. Separate entry and exit thresholds help steady the label near the movement boundaries. Stale telemetry and loss of the monitor connection have their own states.
 
@@ -64,6 +64,6 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 ## Verification and GitHub record
 
 - The original ZIP's dashboard matches the earlier unpacked HTML. A saved SITL JSON capture contains position samples and lift-off, land-mode, touchdown, and disarm markers.
-- The v0.11.1 reconstruction was opened in Chrome. Startup showed the drone at the origin with an empty recording. Importing a synthetic flight and seeking through it moved the drone with the replay position and heading.
-- Chrome tests for v0.12.0 used simulated telemetry to cover Offboard, arming, motion, touchdown, disarming, failsafe, disconnection, recovery, and phase-log download. Python checks verified the bridge's telemetry fields. The entire v0.12.0 sequence still needs a live run with Gazebo and QGroundControl.
-- The first publication on GitHub imported v0.12.0, added the project documentation, and enforced the correct checkout line endings for the Windows and WSL launchers. This retrospective records work that happened before those commits.
+- The v0.2.1 reconstruction was opened in Chrome. Startup showed the drone at the origin with an empty recording. Importing a synthetic flight and seeking through it moved the drone with the replay position and heading.
+- Chrome tests for v0.3.0 used simulated telemetry to cover Offboard, arming, motion, touchdown, disarming, failsafe, disconnection, recovery, and phase-log download. Python checks verified the bridge's telemetry fields. The entire v0.3.0 sequence still needs a live run with Gazebo and QGroundControl.
+- The first publication on GitHub imported v0.3.0, added the project documentation, and enforced the correct checkout line endings for the Windows and WSL launchers. This retrospective records work that happened before those commits.

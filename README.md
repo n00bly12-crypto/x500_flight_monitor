@@ -1,4 +1,4 @@
-# X500 Flight Monitor v0.10.0
+# X500 Flight Monitor v0.1.0
 
 This retrospective version uses the original dark-blue dashboard from `X500_Live_Final.zip`. It preserves the Korean labels, four-metric strip, trajectory panels, hover assessment, and three charts. This archive opens with an empty flight recording.
 
