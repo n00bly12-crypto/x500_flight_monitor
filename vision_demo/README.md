@@ -1,4 +1,4 @@
-# X500 Live v0.13.0 · Vision Replay
+# X500 Live v0.4.0 · Vision Replay
 
 Open X500_Monitor.html or start the monitor with Start_X500_Live.cmd. Expand **Vision
 Replay** and select **Load ArUco Demo**. Press **Play** or drag the Vision

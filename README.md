@@ -1,10 +1,10 @@
-# X500 Live
+# X500 Live v0.4.0
 
 English · [한국어](README.ko.md)
 
 X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in-the-loop simulation. The Python bridge connects ROS 2 telemetry to the dashboard. The monitor displays the 3D trajectory, horizontal track, relative altitude, vertical speed, horizontal offset, and time airborne.
 
-**Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Try Vision Replay](#vision-replay-v0130) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
+**Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Try Vision Replay](#vision-replay-v040) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
 
 > Use a Git checkout for the dashboard and live flight tools. The ZIP includes the guides and sample data.
 
@@ -25,7 +25,7 @@ This generated example has 170 position samples. The event times are scripted so
 
 For a live flight, use **Export Log** to save your own telemetry, then open that JSON using the same steps.
 
-## Vision Replay (v0.13.0)
+## Vision Replay (v0.4.0)
 
 Open [X500_Monitor.html](X500_Monitor.html), expand **Vision Replay**, and select **Load ArUco Demo**. The embedded clip works offline. Play or scrub to see ID 7 and its corners, or select a detection event to jump to its timestamp.
 
