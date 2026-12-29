@@ -39,7 +39,7 @@ A PDF-style trajectory export was explored during the redesign. The final simpli
 
 The versioned light dashboard opens with an empty recording. The charts show their axes, the readouts show dashes, and the maps show their grids. The little quadcopter remains visible at the origin so the 3D view still has a useful starting state. Its position and heading then follow the selected replay sample or live telemetry.
 
-The [v0.2.1 reconstruction](https://github.com/n00bly12-crypto/x500_flight_monitor/tree/history/v0.2.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
+The [v0.2.1 reconstruction](https://github.com/n00bly12-crypto/x500_live/tree/history/v0.2.1) reverses the later phase-log changes in the saved HTML and bridge. Both reconstructed files match the recorded sizes of the earlier files. The history branch was created retrospectively.
 
 ## 4. How the dashboard is drawn
 
