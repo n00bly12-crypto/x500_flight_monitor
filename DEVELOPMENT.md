@@ -63,6 +63,12 @@ The user wanted to see when a new flight phase took over while retaining the abi
 
 The **Observed Flight Phase** sits under the script controls, beside the existing execution diagnostics. The **Phase Log** timestamps changes as the browser observes them and downloads them as JSON. **Holding position** describes recent vehicle motion. The optional **2 m Hover Check** evaluates the telemetry against the exercise window, while the flight script maintains its own internal five-second timer.
 
+## 6. v0.13.0 · ArUco vision replay
+
+- Added a Vision Replay panel with its own video cursor, ArUco IDs and corners, and a timestamped detection event list. It opens an embedded demo or a matching video and JSON pair.
+- Generated a 7.2-second WebM and ran OpenCV ArUco on the encoded video. The result contains 144 frames and records marker loss at 3.55 s and reacquisition at 4.85 s. The source clip and generator are in [vision_demo](vision_demo).
+- Chrome checks covered playback, seeking back across marker loss, missing-result expiry, detection JSON download, and existing flight replay. The local monitor also served the updated HTML and returned live telemetry.
+
 ## Verification and GitHub record
 
 - The original ZIP's dashboard matches the earlier unpacked HTML. A saved SITL JSON capture contains position samples and lift-off, land-mode, touchdown, and disarm markers.

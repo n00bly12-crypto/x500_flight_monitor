@@ -4,9 +4,9 @@ English · [한국어](README.ko.md)
 
 X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in-the-loop simulation. The Python bridge connects ROS 2 telemetry to the dashboard. The monitor displays the 3D trajectory, horizontal track, relative altitude, vertical speed, horizontal offset, and time airborne.
 
-**Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
+**Start here** · [Replay a sample flight](#replay-a-sample-flight) → [Run live](#run-live) · [Try Vision Replay](#vision-replay-v0130) · [Understand Offboard and flight phases](#offboard-control-and-flight-phases)
 
-> Use a Git checkout for the dashboard and live flight tools. The ZIP includes the guides and sample log.
+> Use a Git checkout for the dashboard and live flight tools. The ZIP includes the guides and sample data.
 
 ## Replay a sample flight
 
@@ -24,6 +24,14 @@ This generated example has 170 position samples. The event times are scripted so
 | 15 s / 17 s | Touchdown and disarm markers. |
 
 For a live flight, use **Export Log** to save your own telemetry, then open that JSON using the same steps.
+
+## Vision Replay (v0.13.0)
+
+Open [X500_Monitor.html](X500_Monitor.html), expand **Vision Replay**, and select **Load ArUco Demo**. The embedded clip works offline. Play or scrub to see ID 7 and its corners, or select a detection event to jump to its timestamp.
+
+The clip loses the marker at 3.55 s and reacquires it at 4.85 s. The panel clears the overlay when the displayed frame has no current detection. **Open Video** and **Open Detections** accept a matching custom pair.
+
+The [synthetic clip, timestamped JSON, and OpenCV generator](vision_demo/README.md) are available separately.
 
 ## Run live
 
