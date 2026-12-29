@@ -1,4 +1,4 @@
-# X500 Live
+# X500 Live v0.3.0
 
 English · [한국어](README.ko.md)
 
