@@ -1,4 +1,4 @@
-# X500 Live Flight Monitor v0.2.1
+# X500 Live Flight Monitor v0.2.0
 
 X500 Live is a Windows launcher and browser dashboard for a PX4 X500 software-in-the-loop simulation. The Python bridge connects ROS 2 telemetry to the dashboard. The monitor displays the 3D trajectory, horizontal track, relative altitude, vertical speed, horizontal offset, and time airborne.
 

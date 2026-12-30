@@ -8,7 +8,7 @@ The early milestones below were reconstructed from the project discussion. The f
 - The Windows launcher starts or reuses the Ubuntu and ROS 2 environment, Gazebo X500 SITL, and the local telemetry bridge. The monitor reports delayed or missing PX4 telemetry, failed preflight checks, and QGroundControl connection loss.
 - The trajectory views sit between the script controls and the three measurement charts. Relative altitude, vertical speed, horizontal offset, and airborne time appear alongside the charts. Flight data can be exported as JSON and opened for replay.
 
-## v0.2.1 · Dashboard presentation
+## v0.2.0 · Dashboard presentation
 
 - Moved to a white layout with English labels and D2Coding typography. The header shows the software version.
 - Removed the sample-log label, bundled trajectory, and PDF export from the dashboard. The 3D drone remains visible at the origin on startup and follows the position and heading as telemetry arrives or a log is replayed.
