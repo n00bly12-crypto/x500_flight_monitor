@@ -2,9 +2,9 @@
 
 English · [한국어](DEVELOPMENT.ko.md)
 
-[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.1](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.1) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0)
+[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.0) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0)
 
-X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.1 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
+X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.0 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
 
 ## 1. v0.1.0 · The hover exercise and blue dashboard
 
@@ -41,11 +41,11 @@ The visual redesign translated the interface to English and adopted a white back
 
 A PDF-style trajectory export was explored during the redesign. The final simplification removed the PDF export, the sample-log caption, and the fixed date and recording name from the header. The version badge shows the application version. **Export Log** saves telemetry as JSON for later replay, and **Download HTML** saves the monitor itself.
 
-### v0.2.1 · Empty startup with an idle drone
+### v0.2.0 · Empty startup with an idle drone
 
 The versioned light dashboard opens with an empty recording. The charts show their axes, the readouts show dashes, and the maps show their grids. The little quadcopter remains visible at the origin so the 3D view still has a useful starting state. Its position and heading then follow the selected replay sample or live telemetry.
 
-The [v0.2.1 reconstruction](https://github.com/n00bly12-crypto/x500_live/tree/history/v0.2.1) reverses the later phase-log changes in the saved HTML and bridge. Before renumbering, both reconstructed files matched the recorded sizes of the earlier files. The history branch was created retrospectively.
+The [v0.2.0 reconstruction](https://github.com/n00bly12-crypto/x500_live/tree/history/v0.2.0) reverses the later phase-log changes in the saved HTML and bridge. Before renumbering, both reconstructed files matched the recorded sizes of the earlier files. The history branch was created retrospectively.
 
 ## 4. How the dashboard is drawn
 
@@ -76,7 +76,7 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 ## Earlier verification and GitHub record
 
 - The original ZIP's dashboard matches the earlier unpacked HTML. A saved SITL JSON capture contains position samples and lift-off, land-mode, touchdown, and disarm markers.
-- The v0.2.1 reconstruction was opened in Chrome. Startup showed the drone at the origin with an empty recording. Importing a synthetic flight and seeking through it moved the drone with the replay position and heading.
+- The v0.2.0 reconstruction was opened in Chrome. Startup showed the drone at the origin with an empty recording. Importing a synthetic flight and seeking through it moved the drone with the replay position and heading.
 - Chrome tests for v0.3.0 used simulated telemetry to cover Offboard, arming, motion, touchdown, disarming, failsafe, disconnection, recovery, and phase-log download. Python checks verified the bridge's telemetry fields. The entire v0.3.0 sequence still needs a live run with Gazebo and QGroundControl.
 - The first publication on GitHub imported v0.3.0, added the project documentation, and enforced the correct checkout line endings for the Windows and WSL launchers. This retrospective records work that happened before those commits.
 
