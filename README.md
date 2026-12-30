@@ -8,13 +8,20 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 > **Use Stop X500 Live in the upper right before closing the dashboard.**
 > Closing the tab leaves the simulation running. For a normal shutdown, wait for landing and disarm, export any logs you want, press **Stop X500 Live** once and wait for **Stopped**. A new session can otherwise reconnect to an old world or find its ports occupied.
 
+## Screenshots
+
+| X500 Live dashboard | Gazebo simulation |
+| --- | --- |
+| [![Browser dashboard showing both live cameras, the 3D climb and horizontal drift](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![Gazebo showing the simulated X500 on the marked landing pad beside the runway](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
+| During the 2 m hover exercise, the dashboard shows 1.88 m and both cameras at 8 FPS. | After landing, the external view shows the same X500 and the H visible in the downward camera. The 3D window is optional. |
+
 ## Run live
 
 Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.
 
-Clone the release in PowerShell. GitHub source ZIPs omit the runnable files.
+Clone the latest code from `main` in PowerShell. GitHub source ZIPs omit the runnable files.
 
-    git clone --branch v0.5.0 https://github.com/n00bly12-crypto/x500_live.git
+    git clone https://github.com/n00bly12-crypto/x500_live.git
     cd x500_live
     .\start_x500_live.cmd
 

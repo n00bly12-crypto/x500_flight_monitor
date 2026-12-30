@@ -58,11 +58,12 @@ def active(fd):
 
 def stop():
     handles = {}
+    sent = set()
     try:
         # Pin process identities and repeat while supervisors are exiting, in
         # case a monitor was being restarted at the time of the first scan.
         start = time.monotonic()
-        for _ in range(60):
+        for _ in range(92):
             processes, roots = snapshot()
             for pid, name in processes.items():
                 if pid in handles:
@@ -79,16 +80,30 @@ def stop():
             for pid, (fd, name) in handles.items():
                 if not active(fd):
                     continue
-                if elapsed >= 5:
+                # PX4 needs the Gazebo clock while exiting. The field launcher
+                # then stops and waits for Gazebo in its EXIT trap. Allow time
+                # for renderer cleanup without repeatedly interrupting it.
+                if elapsed >= 9:
                     sig = signal.SIGKILL
+                elif elapsed >= 6:
+                    sig = signal.SIGTERM
+                elif roots.get(pid) == "launch_field.sh":
+                    continue
+                elif name in ("ruby", "gz", "gz-sim-server"):
+                    if elapsed < 3:
+                        continue
+                    sig = signal.SIGTERM
                 elif elapsed >= 2:
                     sig = signal.SIGTERM
                 elif pid in roots or name == "px4" or name.startswith("python"):
                     sig = signal.SIGINT if name == "px4" else signal.SIGTERM
                 else:
                     continue
+                if (pid, sig) in sent:
+                    continue
                 try:
                     signal.pidfd_send_signal(fd, sig)
+                    sent.add((pid, sig))
                 except ProcessLookupError:
                     pass
             if not roots and not any(active(fd) for fd, _ in handles.values()):

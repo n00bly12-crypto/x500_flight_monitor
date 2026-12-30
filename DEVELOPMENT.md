@@ -120,6 +120,14 @@ Each observation window lasted about 29 seconds including launch preparation. Bo
 - Subscribe to visible feeds on demand. Use Gazebo timestamps to pair the two images, with a 75 ms limit when one arrives late. Keep up to 15 seconds of compressed frames for Camera Replay.
 - Trim decorative scenery, skip the vehicle's detailed visuals in onboard cameras and keep physics geometry intact. Keep the generated world in a private overlay and isolate Gazebo traffic by partition.
 
+### Follow-up on main · Dashboard timing and Gazebo shutdown
+
+With 90,000 samples and Flight Data open, the browser spent about 2.3 ms per redraw on average, down from 13.1 ms. The dashboard now caches chart ranges and target changes, examines only the relevant five seconds for hover review, and skips redundant idle redraws. Export still uses the original samples.
+
+Three more runs of `flight_hover.py` completed the 2 m hover, landed, disarmed and returned to Hold. Both feeds averaged 7.9 FPS. The two runs without screenshot capture had maximum browser position gaps of 55 and 56 ms. The screenshot run had a 360 ms gap while Gazebo's clock stayed steady. These short tests do not establish a guaranteed frame rate.
+
+The shutdown crash reproduced in a standalone Gazebo world. A debugger trace placed the failing thread cleanup inside the unloaded WSL library `libd3d12core.so`. The launcher keeps that library resident for Gazebo when available. **Stop X500 Live** lets PX4 exit before Gazebo and avoids repeated signals during renderer cleanup. A separate test of the final button sequence logged `[Gazebo] Server exit status: 0` and confirmed the simulator and monitor processes had exited.
+
 ### Checking a new machine
 
 1. Run `start_x500_live.cmd`. Select Stacked and check for **2/2 LIVE**. In WSL, inspect `grep GL_RENDERER ~/.gz/rendering/ogre.log`. The host driver determines which renderer WSLg makes available.

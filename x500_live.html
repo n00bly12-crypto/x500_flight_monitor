@@ -491,22 +491,44 @@ function mapView(p){
  if(p){trail(g,data,t,proj,trackColor,1.9);dot(g,...proj(p),4,trackColor)}
  line(g,[[x-4,y],[x+4,y]],ink,1.1);line(g,[[x,y-4],[x,y+4]],ink,1.1)
 }
+// Recordings append rows or replace the array. Share cached ranges across
+// redraws, rebuilding if the setpoint review window changes or shrinks.
+const plotCache=new WeakMap();
+function plotRange(rows,mode,from,to,includeTargets){
+ let ranges=plotCache.get(rows);
+ if(!ranges){ranges=[];plotCache.set(rows,ranges)}
+ let b=ranges[mode];
+ const limit=rows.length&&rows[0][0]<=to?indexAt(rows,to)+1:0;
+ const {value,range}=series[mode];
+ if(!b||b.from!==from||b.count>limit||b.includeTargets!==includeTargets){
+  b=ranges[mode]={from,includeTargets,count:0,lo:range[0],hi:range[1],changes:[],target:null}
+ }
+ while(b.count<limit){
+  const r=rows[b.count++];
+  if(r[0]<from)continue;
+  const v=value(r);
+  b.lo=Math.min(b.lo,v);b.hi=Math.max(b.hi,v);
+  if(includeTargets){
+   const target=r[6]??null;
+   if(target!==b.target){b.changes.push(r);b.target=target}
+   if(target!=null){b.lo=Math.min(b.lo,target);b.hi=Math.max(b.hi,target)}
+  }
+ }
+ return b
+}
 function plot(config,mode,D){
- const {id,value,color,range}=config,canvas=$(id),[g,w,h]=ctx(id),a=data.rows,e=data.events;
+ const {id,value,color}=config,canvas=$(id),[g,w,h]=ctx(id),a=data.rows,e=data.events;
  const showTime=mode===2,showEvents=mode===0;
  const L=54,R=w-17,B=h-(showTime?24:10),T=showEvents?26:10;
  const X=s=>L+(R-L)*s/D;
  const first=d=>mode===2&&d.reference==='setpoint'?d.events.lift??0:0;
  const last=d=>mode===2&&d.reference==='setpoint'?d.events.touch??end(d):end(d);
- let [lo,hi]=range, hasTarget=mode===0&&data.reference==='setpoint'&&a.length>0;
- for(const d of [data,pinned])if(d){
-  const from=first(d),to=last(d);
-  for(const r of d.rows){
-   if(r[0]<from||r[0]>to)continue;
-   const v=value(r);
-   lo=Math.min(lo,v);hi=Math.max(hi,v);
-   if(mode===0&&d===data&&r[6]!=null){lo=Math.min(lo,r[6]);hi=Math.max(hi,r[6]);hasTarget=true}
-  }
+ const bounds=plotRange(a,mode,first(data),last(data),mode===0);
+ let {lo,hi}=bounds;
+ const hasTarget=(mode===0&&data.reference==='setpoint'&&a.length>0)||bounds.changes.length>0;
+ if(pinned){
+  const ref=plotRange(pinned.rows,mode,first(pinned),last(pinned),false);
+  lo=Math.min(lo,ref.lo);hi=Math.max(hi,ref.hi)
  }
  const Y=v=>B-(B-T)*(v-lo)/(hi-lo),proj=r=>[X(r[0]),Y(value(r))];
  let step=config.step;
@@ -522,7 +544,7 @@ function plot(config,mode,D){
  if(mode===0){
   $('target').hidden=!hasTarget;
   if(data.reference==='setpoint'&&hasTarget)line(g,[[L,Y(2)],[X(e.auto??end(data)),Y(2)]],targetColor,1.3,[5,5]);
-  else if(hasTarget)plotTarget(g,a,X,Y);
+  else if(hasTarget)plotTarget(g,bounds.changes,X,Y,end(data));
  }
  if(mode===1)line(g,[[L,Y(0)],[R,Y(0)]],'#969696');
  let lastLabel=-1;
@@ -536,7 +558,7 @@ function plot(config,mode,D){
  }
  if(pinned)trail(g,pinned,last(pinned),proj,compareColor,1.7,first(pinned));
  if(a.length){
-  trail(g,data,last(data),proj,'#b8b8b8',1.5,first(data));
+  if(t<last(data))trail(g,data,last(data),proj,'#b8b8b8',1.5,first(data));
   trail(g,data,Math.min(t,last(data)),proj,color,2.3,first(data));
   const x=X(t);line(g,[[x,T-5],[x,B]],'#555',1);
   if(t>=first(data)&&t<=last(data)){
@@ -545,7 +567,7 @@ function plot(config,mode,D){
  }
  canvas.toT=p=>D*(p-canvas.getBoundingClientRect().left-L)/(R-L)
 }
-function plotTarget(g,rows,X,Y){
+function plotTarget(g,rows,X,Y,until){
  let previous=null;
  g.beginPath();g.setLineDash([5,5]);g.strokeStyle=targetColor;g.lineWidth=1.4;
  for(const r of rows){
@@ -558,14 +580,22 @@ function plotTarget(g,rows,X,Y){
   }
   previous=target
  }
- if(previous!=null)g.lineTo(X(rows.at(-1)[0]),Y(previous));
+ if(previous!=null)g.lineTo(X(until),Y(previous));
  g.stroke();g.setLineDash([])
 }
-function number(id,v,unit){$(id).innerHTML=v+' <small>'+unit+'</small>'}
+function setLabel(id,text){
+ const el=$(id);
+ if(el.textContent!==text)el.textContent=text
+}
+function number(id,v,unit){
+ const el=$(id);
+ if(el.textContent!==v+' '+unit)el.innerHTML=v+' <small>'+unit+'</small>'
+}
 function evaluateHover(p){
  const e=data.events,a=data.rows,done=e.auto!=null&&t>=e.auto,stop=done?e.auto:t;
  let start=null,hold=0,err=0,offset=0,sum=0,count=0,ok=true,first=null,last=null;
- for(let r of a){
+ for(let i=indexAt(a,stop-5.000001);i<a.length;i++){
+  const r=a[i];
   if(done?r[0]>=stop:r[0]>stop)break;
   if(e.lift==null||r[0]<e.lift||r[0]<(stop-5.000001))continue;
   if(e.touch!=null&&r[0]>=e.touch)break;
@@ -600,22 +630,22 @@ function render(streaming=false){
  const phaseContext=live?'Observed Flight Phase':'Last Observed Live Phase';
  if($('phase-context').textContent!==phaseContext)$('phase-context').textContent=phaseContext;
  const phase=!p?'Waiting for data':reached('disarm')?'Disarmed':reached('touch')?'Touchdown':reached('auto')?'Landing':!reached('lift')?'On ground':!review?'In flight':inBand(p)?'Hovering':'Moving';
- $('phase').textContent=phase;$('nav').textContent=!p?'':reached('disarm')?'DISARMED':reached('auto')?'AUTO LAND':data.reference==='setpoint'?'OFFBOARD':'ARMED';
+ setLabel('phase',phase);setLabel('nav',!p?'':reached('disarm')?'DISARMED':reached('auto')?'AUTO LAND':data.reference==='setpoint'?'OFFBOARD':'ARMED');
  const reference=data.reference==='setpoint'?'Relative to the takeoff target':'Relative to the pre-arm position';
- $('reference').textContent=reference+' · up is positive';
- $('distance-reference').textContent=reference+(data.reference==='setpoint'?' · airborne interval':'');
+ setLabel('reference',reference+' · up is positive');
+ setLabel('distance-reference',reference+(data.reference==='setpoint'?' · airborne interval':''));
  number('alt',p?p[3].toFixed(3):'—','m');number('vel',p?signed(p[4],3):'—','m/s');
  number('dist',p?xy(p).toFixed(2):'—','cm');number('air',p?airTime(t).toFixed(3):'—','s');
  $('north').textContent='N  '+(p?signed(p[1])+' cm':'—');$('east').textContent='E  '+(p?signed(p[2])+' cm':'—');
- $('saved').hidden=!pinned;$('saved').textContent=pinned?'Reference · '+pinned.name:'';
- $('pin').textContent=pinned?'Unpin Track':'Pin Track';$('pin').disabled=!pinned&&!p;
+ $('saved').hidden=!pinned;setLabel('saved',pinned?'Reference · '+pinned.name:'');
+ setLabel('pin',pinned?'Unpin Track':'Pin Track');$('pin').disabled=!pinned&&!p;
  $('save').disabled=!p;
  $('play').disabled=!p;$('reset').disabled=!p;$('scrub').disabled=!p;
  $('eval').hidden=!review;
  $('hover').hidden=!review;$('hover').disabled=e.auto==null;
  $('rate').disabled=live;$('scrub').max=D||1;$('scrub').value=t;
  $('clock').textContent=t.toFixed(2);$('duration').textContent=D.toFixed(2)+' s';
- $('play').textContent=live?(follow?'Pause View':'Follow Live'):(playing?'Pause':'Play');
+ setLabel('play',live?(follow?'Pause View':'Follow Live'):(playing?'Pause':'Play'));
  $('replay').classList.toggle('on',!live);$('liveMode').classList.toggle('on',live);
  scene(p,!!p&&reached('lift')&&!reached('touch')&&!reached('disarm'));mapView(p);
  if(!$('tracks').open)return;
@@ -934,7 +964,11 @@ async function polling(token){
   if(!r.ok)throw Error();
   const d=await r.json();if(token!==generation)return;
   pollFailures=0;
-  if(!launchPending&&d.launcher){launcherAt=started;launcher=d.launcher;renderLauncher()}
+  if(!launchPending&&d.launcher){
+   launcherAt=started;
+   const update=Object.keys(d.launcher).some(k=>launcher[k]!==d.launcher[k]);
+   launcher=d.launcher;if(update)renderLauncher()
+  }
   if(!d.launcher)d.launcher=launcher;
   const restarted=Boolean(serverInstance&&d.instance&&d.instance!==serverInstance);
   const changed=run!==d.run||restarted;
@@ -944,6 +978,7 @@ async function polling(token){
   serverInstance=d.instance??'';
   rowCursor=d.start+d.rows.length;
   // A monitor opened by the launcher starts fresh unless a flight is already in progress.
+  const previousTime=t,previousEvents=data.events;
   if(!skipPriorRecording){
    if(d.start===0)data.rows=[];
    for(const row of d.rows)data.rows.push(row);
@@ -961,7 +996,11 @@ async function polling(token){
   showFlightPhase(phase,detail);
   const message=liveNotice(d);
   if($('notice').textContent!==message)notice(message);
-  if(!document.hidden&&(changed||d.rows.length||!d.active||d.more))paintLatest()
+  const eventChanged=Object.keys(data.events).some(k=>previousEvents[k]!==data.events[k]);
+  if(!document.hidden&&(changed||d.rows.length||t!==previousTime||eventChanged)){
+   if(eventChanged)chartAt=-Infinity;
+   paintLatest()
+  }
  }catch{
   if(token!==generation)return;
   pollFailures++;
@@ -1040,10 +1079,10 @@ function paint(v,blob){
  if(old?.startsWith('blob:'))URL.revokeObjectURL(old)
 }
 function indicate(v,mode,detail,message=''){
- $(v+'State').textContent=mode;
+ setLabel(v+'State',mode);
  $(v+'State').classList.toggle('active',mode==='LIVE');
- $(v+'Rate').textContent=detail;
- $(v+'Wait').textContent=message;
+ setLabel(v+'Rate',detail);
+ setLabel(v+'Wait',message);
  $(v+'Image').parentNode.classList.toggle('waiting',!!message)
 }
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -1062,19 +1101,22 @@ function receiveFrame(v,blob,stamp){
  const visible=visibleViews();
  if(!visible.includes(v)||ending)return;
  const c=camera[v],other=v==='front'?'down':'front';
- clearTimeout(c.timer);
+ const waiting=!!c.pending;
  c.pending={blob,stamp};
  if(visible.length===1||!stamp)return publish([v]);
  if(camera[other].pending?.stamp===stamp)return publish(views);
- // Limit the wait for a missing partner to less than one 8 Hz frame.
- c.timer=setTimeout(()=>publish([v]),75)
+ // A burst of unmatched frames must not keep extending the first deadline.
+ if(!waiting)c.timer=setTimeout(()=>publish([v]),75)
 }
 async function stream(v){
  const c=camera[v];
  while(true){
   try{
-   if(ending){await sleep(350);continue}
-   if(!visibleViews().includes(v)){await sleep(150);continue}
+   if(ending)return;
+   if(!visibleViews().includes(v)){
+    await new Promise(resolve=>{c.wake=resolve});
+    c.wake=null;continue
+   }
    const r=await fetch('/camera/'+v+'?after='+c.stamp,{cache:'no-store',signal:AbortSignal.timeout(1350)});
    if(r.status===204){c.problem='Waiting for camera signal';continue}
    if(!r.ok||r.headers.get('Content-Type')!=='image/jpeg')throw Error('Camera server unavailable');
@@ -1088,6 +1130,7 @@ function refreshVideo(){
  if(ending)return;
  const now=performance.now();
  const visible=visibleViews();
+ for(const v of visible)camera[v].wake?.();
  const fresh=visible.filter(v=>now-camera[v].at<1200);
  if(serverMode){
   while(historyFrames.length && now-historyFrames[0].at>15000)historyFrames.shift();
@@ -1113,10 +1156,10 @@ function refreshVideo(){
   }
  }
  $('camStatus').classList.toggle('active',!snapshot&&fresh.length===visible.length);
- $('camStatus').textContent=snapshot?'VISION REPLAY':!serverMode?'GAZEBO · PREVIEW':!visible.length?'VIDEO PAUSED':'GAZEBO · '+fresh.length+'/'+visible.length+' LIVE';
+ setLabel('camStatus',snapshot?'VISION REPLAY':!serverMode?'GAZEBO · PREVIEW':!visible.length?'VIDEO PAUSED':'GAZEBO · '+fresh.length+'/'+visible.length+' LIVE');
  const note=snapshot?'Replaying buffered camera frames. Telemetry runs independently.':!serverMode?'Gazebo stills. Run start_x500_live.cmd for live video.':
  fresh.length<visible.length?'Waiting for camera signals. Check that the X500 camera world is running.':'';
- $('feedNotes').hidden=feeds.dataset.layout==='flight'||!note;$('feedNotes').textContent=note
+ $('feedNotes').hidden=feeds.dataset.layout==='flight'||!note;setLabel('feedNotes',note)
 }
 function pauseVideo(){
  clearTimeout(videoTick);videoTick=0;$('visionPlay').textContent='Play'
@@ -1150,7 +1193,12 @@ $('resume').onclick=()=>{pauseVideo();snapshot=null;refreshVideo()};
 $('vision').ontoggle=()=>{if(!$('vision').open&&snapshot)$('resume').click()};
 refreshVideo();
 if(location.hash==='#live-flight')document.querySelector('[data-view=flight]').click();
-if(serverMode){for(const v of views)stream(v);setInterval(refreshVideo,100)}
+if(serverMode){
+ for(const v of views)stream(v);
+ document.addEventListener('visibilitychange',refreshVideo);
+ document.addEventListener('fullscreenchange',refreshVideo);
+ setInterval(()=>{if(!document.hidden&&feeds.dataset.layout!=='flight')refreshVideo()},200)
+}
 
 
 })();

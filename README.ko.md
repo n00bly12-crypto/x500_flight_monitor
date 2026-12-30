@@ -8,13 +8,20 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 > **탭을 닫기 전에 오른쪽 위의 Stop X500 Live를 꼭 누르세요.**
 > 브라우저만 닫으면 시뮬레이터는 계속 실행됩니다. 정상 종료 시 착륙과 시동 해제를 확인하고 필요한 로그를 저장한 뒤 **Stop X500 Live**를 한 번 누르세요. **Stopped**가 표시된 후 탭을 닫으세요. 종료하지 않으면 다음 실행 시 이전 월드에 연결되거나 포트 충돌이 발생할 수 있습니다.
 
+## 실행 화면
+
+| X500 Live 대시보드 | Gazebo 시뮬레이션 |
+| --- | --- |
+| [![전방·하방 실시간 영상과 3D 상승 궤적, 수평 이탈 거리가 표시된 브라우저 화면](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![활주로 옆 착륙 패드 위의 X500을 보여 주는 Gazebo 화면](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
+| 2 m 호버링 실습 중 고도 1.88 m에서 전방과 하방 카메라가 각각 8 FPS로 동작하는 모습입니다. | 착륙 후 외부 시점에서 본 같은 기체와 하방 카메라에 보였던 H 표식입니다. 3D 창은 필요할 때만 열 수 있습니다. |
+
 ## 실시간 모니터 실행
 
 실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. **처음이라면** [시뮬레이션 작동 원리](#시뮬레이션-작동-원리)와 [실행 환경 점검](#실행-환경-점검)을 먼저 읽어 보세요. 실행 도구는 이미 설치된 프로그램을 시작합니다. 저장소를 복제해도 필요한 프로그램이 자동으로 설치되지는 않습니다. [오프라인 재생](#샘플-비행-재생)에는 브라우저, HTML 파일, JSON 로그만 있으면 됩니다.
 
 GitHub 소스 ZIP에는 실행 파일이 빠져 있습니다. PowerShell에서 아래 명령을 실행하세요.
 
-    git clone --branch v0.5.0 https://github.com/n00bly12-crypto/x500_live.git
+    git clone https://github.com/n00bly12-crypto/x500_live.git
     cd x500_live
     .\start_x500_live.cmd
 
