@@ -84,11 +84,9 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 
 ### Why we removed ArUco Vision Replay
 
-In v0.5.0 we removed the dedicated **Vision Replay** panel from X500 Live. It paired recorded video with saved detections so developers could check marker IDs and corners, review missed detections and see when tracking resumed. It did not detect markers in the live camera feeds.
+Flight-script testing focused on PX4 and ROS 2 communication, the flight path and both camera views. We removed the unused ArUco panel to simplify the dashboard and kept **Camera Replay**.
 
-For flight-script testing, the team needed reliable Python execution, stable PX4 and ROS 2 communication, and a clear view of the flight path and both cameras. The separate demo and detection-file controls added steps to the interface without helping with those tasks. We kept **Camera Replay** for reviewing up to 15 seconds of visible camera footage. Removing the panel simplified the dashboard. The clock stalls were traced separately to simulator rendering.
-
-For precision landing, visual servoing or autonomous pickup, a more useful next step would be to overlay the marker outline, ID and offset from the target center directly on the live downward view. That would let the operator see whether the aircraft is correcting its alignment. This remains a proposal.
+For precision landing, visual servoing and autonomous pickup, we proposed showing marker outlines, IDs and alignment errors directly on the live downward feed.
 
 ### Why the clock stalled
 
@@ -119,7 +117,7 @@ Each observation window lasted about 29 seconds including launch preparation. Bo
 
 - Reuse HTTP connections and request active telemetry on a roughly 40 ms cycle. Retry stalled requests sooner. Fetch the script console less often and limit chart refreshes while retaining position samples for export.
 - Cache flight bounds, limit trail drawing, and combine pending canvas redraws. In a separate 14-second synthetic telemetry test with Gazebo cameras, visible position updates rose from 126 to 328. The maximum gap fell from 150 to 67 ms.
-- Subscribe to visible feeds on demand. Use Gazebo timestamps to pair the two images, with a 75 ms limit when one arrives late. Keep up to 15 seconds of compressed frames for Camera Replay. The previous ArUco demo remains in Git history.
+- Subscribe to visible feeds on demand. Use Gazebo timestamps to pair the two images, with a 75 ms limit when one arrives late. Keep up to 15 seconds of compressed frames for Camera Replay.
 - Trim decorative scenery, skip the vehicle's detailed visuals in onboard cameras and keep physics geometry intact. Keep the generated world in a private overlay and isolate Gazebo traffic by partition.
 
 ### Checking a new machine
