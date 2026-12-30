@@ -8,6 +8,7 @@ import math
 import os
 import secrets
 import shlex
+import struct
 import subprocess
 import sys
 import tempfile
@@ -82,6 +83,7 @@ def convert(folder):
 class Monitor:
     def __init__(self):
         self.lock = threading.Lock()
+        self.samples = threading.Condition(self.lock)
         self.last = {}
         self.armed = None
         self.disarmed = False
@@ -144,6 +146,7 @@ class Monitor:
                     if not armed:
                         self.mark("disarm", msg.timestamp)
                         self.active = False
+                        self.samples.notify_all()
                     if msg.failsafe:
                         self.issue = "PX4 failsafe detected."
             elif topic == "land":
@@ -168,6 +171,7 @@ class Monitor:
                 if (not valid or resets != self.resets or (self.rows and t < self.rows[-1][0])
                         or len(self.rows) >= 120000):
                     self.active = False
+                    self.samples.notify_all()
                     self.issue = "Recording stopped. Check the position, timestamps, or sample limit."
                     return
                 row = sample(t,msg.x,msg.y,msg.z,msg.vz,msg.heading,self.origin)
@@ -175,6 +179,7 @@ class Monitor:
                 if self.offboard and self.target_z is not None:
                     target = round(float(self.origin[2]) - self.target_z, 6)
                 self.rows.append([*row, target])
+                self.samples.notify_all()
 
     def mark(self, key, stamp):
         if stamp >= self.t0:
@@ -345,6 +350,64 @@ def make_handler(monitor, runner, port, cameras):
             self.reply(json.dumps(value, separators=(",", ":"), allow_nan=False).encode(),
                        "application/json", status)
 
+        def stream_positions(self, ident, index):
+            # One cursor per viewer. Never hold the ROS lock during network I/O.
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            console_at = 0
+            try:
+                while True:
+                    started = time.monotonic()
+                    state = monitor.snapshot(ident, index, MAX_BATCH_ROWS)
+                    ident = state["run"]
+                    index = state["start"] + len(state["rows"])
+                    state["instance"] = instance
+                    if started >= console_at or not state["active"]:
+                        state["launcher"] = runner.snapshot()
+                        console_at = started + .3
+                    payload = json.dumps(state, separators=(",", ":"), allow_nan=False)
+                    self.wfile.write(b"data: " + payload.encode() + b"\n\n")
+                    if not state["active"]:
+                        return
+                    if state["more"]:
+                        continue
+                    # Bound rendering demand while retaining every sample. A
+                    # heartbeat also carries stale-data warnings if PX4 stalls.
+                    remaining = started + 1/60 - time.monotonic()
+                    if remaining > 0:
+                        time.sleep(remaining)
+                    with monitor.samples:
+                        monitor.samples.wait_for(
+                            lambda: len(monitor.rows) != index or monitor.run != ident
+                            or not monitor.active, timeout=.15)
+            except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                return
+
+        def stream_video(self, view, after):
+            # Each record has a network-order length and two nanosecond clocks.
+            # Grab only the latest frame after each write, never queue a backlog.
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.connection.settimeout(1.5)
+            try:
+                while True:
+                    frame = cameras.next_frame(view, after)
+                    if not frame:
+                        return
+                    after, jpg, sim_ns = frame
+                    self.wfile.write(struct.pack("!IQQ", len(jpg), after, sim_ns) + jpg)
+            except OSError:
+                return  # Viewer closed or switched layout.
+
         def do_GET(self):
             url = urlsplit(self.path)
             if self.headers.get("Host") not in hosts:
@@ -359,6 +422,10 @@ def make_handler(monitor, runner, port, cameras):
                     return self.send_error(400)
                 if cameras.error:
                     return self.json({"error": cameras.error}, 503)
+                if parse_qs(url.query).get("stream") == ["1"]:
+                    if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                        return self.send_error(403)
+                    return self.stream_video(view, after)
                 frame = cameras.next_frame(view, after)
                 if not frame:
                     self.send_response(204)
@@ -391,6 +458,10 @@ def make_handler(monitor, runner, port, cameras):
                 return self.send_error(400)
             if q.get("instance", [instance])[0] != instance:
                 ident = -1
+            if q.get("stream") == ["1"]:
+                if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                    return self.send_error(403)
+                return self.stream_positions(ident, index)
             result = monitor.snapshot(ident, index, limit)
             if q.get("launcher") != ["0"]:
                 result["launcher"] = runner.snapshot()

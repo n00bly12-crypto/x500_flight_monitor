@@ -2,7 +2,7 @@
 
 English · [한국어](DEVELOPMENT.ko.md)
 
-[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.0) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0)
+[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.0) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0) · [v0.6.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.6.0)
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.0 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
 
@@ -134,3 +134,24 @@ The shutdown crash reproduced in a standalone Gazebo world. A debugger trace pla
 2. In an isolated SITL session choose `flight_hover.py`. Run **Preflight Check**, then **Start SITL Flight**. Watch the live phase and camera rates. To inspect the simulator independently, run `export GZ_PARTITION=x500_live_$(id -u)` followed by `gz topic -e -t /world/default/stats`.
 3. If simulation time slows, compare **Flight** with **Stacked** and check for other camera subscribers. If the clock stays steady, inspect DDS freshness and dashboard timing separately. Preserve the stale-data checks.
 4. After landing and disarm, export the log and press **Stop X500 Live**. Wait for **Stopped** before closing the tab. Closing a browser tab does not shut down Gazebo, PX4, or the monitor.
+
+## v0.6.0
+
+### Reducing browser requests
+
+1. At 8 FPS per camera, the dashboard showed about 24 position changes per second. We replaced the 40 ms telemetry polling loop with server-sent events. If updates stop for 900 ms, polling resumes from the last row and the browser retries streaming after five seconds.
+2. We tested 12.5 FPS, then 20 FPS at 480 × 270. At 20 FPS the previous browser fetched about 40 JPEGs per second. Two 2 m hover runs averaged 19.8 and 19.7 FPS per camera, with 48.1 and 46.6 displayed position changes per second. The longest camera gaps were 159 and 201 ms.
+3. We kept the 20 FPS target and opened one continuous HTTP response per visible camera. Each JPEG carries its size, frame ID and Gazebo timestamp. The browser handles split frames, skips older frames in a burst and waits up to 40 ms for a matching view. If streaming fails it falls back to individual JPEG requests. Hiding the page or choosing **Flight** releases the video streams.
+
+### Verification
+
+We ran `flight_hover.py` twice with both cameras on in headless Chrome on Windows with WSL2, Gazebo, PX4 SITL and Intel Iris Xe. We counted image load events and observed position changes on browser animation frames. Camera timing includes about 29 seconds per run starting at launch. Position timing covers the active recording. The sample counts compare the browser log with the server after landing.
+
+| Run | Camera requests | Front / down FPS | Longest front / down gap | Position changes/s | Browser / server rows |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 19.8 / 19.8 | 150 / 151 ms | 49.0 | 980 / 980 |
+| 2 | 2 | 19.8 / 19.8 | 149 / 149 ms | 49.8 | 978 / 978 |
+
+Both flights landed, disarmed and returned to Hold. The longest position gap was 67 ms in each run. Camera gaps over 130 ms occurred during Python startup before arming. Gazebo's clock briefly slowed at launch and ran near real time in flight. Two short hovers on one GPU cannot establish long-mission performance. Separate browser tests covered telemetry fallback, camera loss, layout switching, replay and shutdown.
+
+After landing and disarming, export your log and use **Stop X500 Live**. Wait for **Stopped** before closing the tab.

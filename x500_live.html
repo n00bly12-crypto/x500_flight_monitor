@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="x500-version" content="0.5.0">
+<meta name="x500-version" content="0.6.0">
 <meta name="x500-launch-token" content="<!-- launch-token -->">
 <title>X500 Live</title>
 <style>
@@ -196,7 +196,7 @@ h1 small {font-weight:400;vertical-align:middle}
 @media(max-width:660px){.session-actions{gap:.4rem}#camStatus{display:none}#stopSession{font-size:.85rem}}
 </style>
 <main>
-<header><div class="row"><h1>X500 Live <small>v0.5.0</small></h1><div class="session-actions"><small id="camStatus" role="status"></small>
+<header><div class="row"><h1>X500 Live <small>v0.6.0</small></h1><div class="session-actions"><small id="camStatus" role="status"></small>
 <button type="button" id="stopSession" disabled title="Immediately end this local simulation and its running script. This does not request a landing.">Stop X500 Live</button></div></div>
 <p id="stopMessage" role="status" aria-live="polite"></p></header>
 <section class="cameras" aria-label="Onboard cameras">
@@ -682,6 +682,7 @@ $('space').ondblclick=()=>{yaw=.62;render()};
 $('pin').onclick=()=>{pinned=pinned?null:{...data,rows:data.rows.slice(),events:{...data.events}};render()};
 function notice(s){$('notice').hidden=!s;$('notice').textContent=s}
 function replay(d,time=0){
+ closeFeed();
  generation++;live=false;playing=false;follow=false;data=lastReplay=d;t=time;
  $('hover-review').checked=d.reference==='setpoint';
  notice('');render()
@@ -727,7 +728,7 @@ stopButton.onclick=async()=>{
   if(res.status===403)throw Error('Session changed. Refresh this tab before stopping.');
   const result=await res.json();
   if(!res.ok||!result.stopped)throw Error(result.error||'Shutdown was not confirmed.');
-  generation++;live=false;playing=false;follow=false;
+  closeFeed();generation++;live=false;playing=false;follow=false;
   $('liveMode').disabled=true;
   $('camStatus').hidden=true;
   $('flight-phase').hidden=true;
@@ -953,16 +954,7 @@ function paintLatest(){
   if(live&&!document.hidden)render(true)
  })
 }
-async function polling(token){
- if(token!==generation||!live)return;
- const started=performance.now();
- let delay=180;
- try{
-  const q=new URLSearchParams({run,start:rowCursor,limit:2000,instance:serverInstance});
-  if(run!==-1&&started-launcherAt<300)q.set('launcher','0');
-  const r=await fetch('/data?'+q,{cache:'no-store',signal:AbortSignal.timeout(900)});
-  if(!r.ok)throw Error();
-  const d=await r.json();if(token!==generation)return;
+function acceptTelemetry(d,started){
   pollFailures=0;
   if(!launchPending&&d.launcher){
    launcherAt=started;
@@ -985,9 +977,6 @@ async function polling(token){
    data.events=d.events;data.name=d.name;
    if(follow)t=d.more?end(data):duration(data)
   }
-  if(d.more)delay=0;
-  else if(document.hidden)delay=750;
-  else if(d.active||d.armed===true)delay=Math.max(5,40-(performance.now()-started));
   const previousMode=phaseState.navState;
   const [phase,detail]=observeFlightPhase(d,data.rows);
   const modeLabel={4:'Hold',14:'Offboard active',18:'Landing'}[phaseState.navState];
@@ -1001,6 +990,58 @@ async function polling(token){
    if(eventChanged)chartAt=-Infinity;
    paintLatest()
   }
+}
+let feed=null,feedTimer=0,retryFeedAt=0,pollTimer=0;
+function closeFeed(){
+ clearTimeout(pollTimer);clearTimeout(feedTimer);
+ feed?.close();feed=null
+}
+function liveFeed(token){
+ const query=new URLSearchParams({run,start:rowCursor,instance:serverInstance,stream:1});
+ const source=new EventSource('/data?'+query);
+ feed=source;
+ const fallback=(failed=true)=>{
+  if(feed!==source||token!==generation)return;
+  closeFeed();
+  if(failed)retryFeedAt=performance.now()+5000;
+  polling(token)
+ };
+ function watch(){
+  clearTimeout(feedTimer);feedTimer=setTimeout(fallback,900)
+ }
+ watch();
+ source.onerror=()=>fallback();
+ source.onmessage=event=>{
+  if(feed!==source||token!==generation)return;
+  try{
+   const d=JSON.parse(event.data);
+   if(d.instance!==serverInstance||d.run!==run||d.start!==rowCursor)return fallback();
+   acceptTelemetry(d,performance.now());
+   if(!d.active)return fallback(false);
+   watch()
+  }catch{fallback()}
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!live||ending)return;
+ closeFeed();polling(++generation)
+});
+async function polling(token){
+ if(token!==generation||!live)return;
+ const started=performance.now();
+ let delay=180;
+ try{
+  const q=new URLSearchParams({run,start:rowCursor,limit:2000,instance:serverInstance});
+  if(run!==-1&&started-launcherAt<300)q.set('launcher','0');
+  const r=await fetch('/data?'+q,{cache:'no-store',signal:AbortSignal.timeout(900)});
+  if(!r.ok)throw Error();
+  const d=await r.json();if(token!==generation)return;
+  acceptTelemetry(d,started);
+  if(d.more)delay=0;
+  else if(document.hidden)delay=750;
+  else if(d.active&&started>=retryFeedAt&&window.EventSource){
+   liveFeed(token);return
+  }else if(d.active||d.armed===true)delay=Math.max(5,40-(performance.now()-started));
  }catch{
   if(token!==generation)return;
   pollFailures++;
@@ -1010,7 +1051,7 @@ async function polling(token){
   }
   delay=Math.min(1000,60*2**(pollFailures-1))
  }
- if(token===generation)setTimeout(()=>polling(token),delay)
+ if(token===generation)pollTimer=setTimeout(()=>polling(token),delay)
 }
 function openLive(fromLauncher=false){
  if(location.protocol==='file:'||!['127.0.0.1','localhost'].includes(location.hostname)){
@@ -1106,7 +1147,44 @@ function receiveFrame(v,blob,stamp){
  if(visible.length===1||!stamp)return publish([v]);
  if(camera[other].pending?.stamp===stamp)return publish(views);
  // A burst of unmatched frames must not keep extending the first deadline.
- if(!waiting)c.timer=setTimeout(()=>publish([v]),75)
+ if(!waiting)c.timer=setTimeout(()=>publish([v]),40)
+}
+async function readVideo(v,c){
+ const controller=c.controller=new AbortController();
+ let timer;
+ const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),1500)};
+ try{
+  watch();
+  const r=await fetch('/camera/'+v+'?stream=1&after='+c.stamp,{cache:'no-store',signal:controller.signal});
+  if(!r.ok||r.headers.get('Content-Type')!=='application/octet-stream')throw Error('Stream unavailable');
+  const reader=r.body.getReader();
+  let rest=new Uint8Array(0);
+  while(!ending&&visibleViews().includes(v)){
+   const {value,done}=await reader.read();
+   if(done)throw Error('Stream closed');
+   let bytes=value;
+   if(rest.length){
+    bytes=new Uint8Array(rest.length+value.length);
+    bytes.set(rest);bytes.set(value,rest.length)
+   }
+   // Network chunks can split a header or contain several complete JPEGs.
+   let latest;
+   while(bytes.length>=20){
+    const h=new DataView(bytes.buffer,bytes.byteOffset,20),size=h.getUint32(0);
+    if(!size||size>2097152)throw Error('Bad frame length');
+    if(bytes.length<20+size)break;
+    latest=bytes.subarray(0,20+size);
+    bytes=bytes.subarray(20+size)
+   }
+   rest=bytes;
+   if(latest){
+    const h=new DataView(latest.buffer,latest.byteOffset,20);
+    c.stamp=String(h.getBigUint64(4));
+    receiveFrame(v,new Blob([latest.subarray(20)],{type:'image/jpeg'}),String(h.getBigUint64(12)));
+    watch()
+   }
+  }
+ }finally{clearTimeout(timer);controller.abort();c.controller=null}
 }
 async function stream(v){
  const c=camera[v];
@@ -1116,6 +1194,12 @@ async function stream(v){
    if(!visibleViews().includes(v)){
     await new Promise(resolve=>{c.wake=resolve});
     c.wake=null;continue
+   }
+   if(window.ReadableStream&&DataView.prototype.getBigUint64&&performance.now()>=(c.retryAt||0)){
+    try{await readVideo(v,c)}catch{
+     if(!ending&&visibleViews().includes(v))c.retryAt=performance.now()+5000
+    }
+    continue
    }
    const r=await fetch('/camera/'+v+'?after='+c.stamp,{cache:'no-store',signal:AbortSignal.timeout(1350)});
    if(r.status===204){c.problem='Waiting for camera signal';continue}
@@ -1130,6 +1214,7 @@ function refreshVideo(){
  if(ending)return;
  const now=performance.now();
  const visible=visibleViews();
+ for(const v of views)if(!visible.includes(v))camera[v].controller?.abort();
  for(const v of visible)camera[v].wake?.();
  const fresh=visible.filter(v=>now-camera[v].at<1200);
  if(serverMode){

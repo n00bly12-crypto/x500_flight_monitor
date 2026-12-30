@@ -1,4 +1,4 @@
-# X500 Live v0.5.0
+# X500 Live v0.6.0
 
 English · [한국어](README.ko.md)
 
@@ -13,7 +13,7 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 | X500 Live dashboard | Gazebo simulation |
 | --- | --- |
 | [![Browser dashboard showing both live cameras, the 3D climb and horizontal drift](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![Gazebo showing the simulated X500 on the marked landing pad beside the runway](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
-| During the 2 m hover exercise, the dashboard shows 1.88 m and both cameras at 8 FPS. | After landing, the external view shows the same X500 and the H visible in the downward camera. The 3D window is optional. |
+| In this earlier build, during the 2 m hover exercise, the dashboard shows 1.88 m and both cameras at 8 FPS. | After landing, the external view shows the same X500 and the H visible in the downward camera. The 3D window is optional. |
 
 ## Run live
 
@@ -113,7 +113,7 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-Two consecutive 2 m hover tests with both cameras reached roughly 8 FPS per feed on Intel Iris Xe. The longest dashboard position gaps were 68 ms and 87 ms. [Read the optimization tests and limitations](DEVELOPMENT.md#v050).
+Two 2 m hover tests averaged 19.8 FPS per camera with just two camera requests per session. Position updates reached 49.0–49.8 per second. Camera gaps reached 151 ms during Python startup before arming. [Read the optimization tests and limitations](DEVELOPMENT.md#v060).
 
 If both cameras stall, try **Flight** and check `grep GL_RENDERER ~/.gz/rendering/ogre.log` in Ubuntu. The tested GPU path reported D3D12. For manual Gazebo tools, first run `export GZ_PARTITION=x500_live_$(id -u)`. Rebuild with `make px4_sitl` inside PX4-Autopilot after changing PX4 source.
 

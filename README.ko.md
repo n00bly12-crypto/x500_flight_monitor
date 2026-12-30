@@ -1,4 +1,4 @@
-# X500 Live v0.5.0
+# X500 Live v0.6.0
 
 [English](README.md) · 한국어
 
@@ -13,7 +13,7 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 | X500 Live 대시보드 | Gazebo 시뮬레이션 |
 | --- | --- |
 | [![전방·하방 실시간 영상과 3D 상승 궤적, 수평 이탈 거리가 표시된 브라우저 화면](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![활주로 옆 착륙 패드 위의 X500을 보여 주는 Gazebo 화면](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
-| 2 m 호버링 실습 중 고도 1.88 m에서 전방과 하방 카메라가 각각 8 FPS로 동작하는 모습입니다. | 착륙 후 외부 시점에서 본 같은 기체와 하방 카메라에 보였던 H 표식입니다. 3D 창은 필요할 때만 열 수 있습니다. |
+| 이전 버전의 2 m 호버링 실습 중 고도 1.88 m에서 전방과 하방 카메라가 각각 8 FPS로 동작하는 모습입니다. | 착륙 후 외부 시점에서 본 같은 기체와 하방 카메라에 보였던 H 표식입니다. 3D 창은 필요할 때만 열 수 있습니다. |
 
 ## 실시간 모니터 실행
 
@@ -113,7 +113,7 @@ ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v
 
 ## 성능과 점검
 
-CPU 렌더링 중 Gazebo 시계가 멈추는 현상을 재현했습니다. WSLg에서 Intel Iris Xe를 사용하고 PX4 대화형 셸을 끈 뒤 두 카메라를 켜고 2 m 호버링을 두 번 연속 완료했습니다. 카메라당 약 8 FPS였고 위치 갱신 최대 간격은 각각 68 ms와 87 ms였습니다. [최적화 과정과 시험 범위](DEVELOPMENT.ko.md#v050)를 참고하세요.
+두 차례 2 m 호버링 시험에서 카메라당 평균 19.8 FPS를 기록했습니다. 영상 요청은 비행당 두 건이었고 위치는 초당 49.0~49.8회 갱신됐습니다. 시동 전 Python 실행 단계에서 영상 간격이 최대 151 ms까지 늘었습니다. [최적화 과정과 시험 범위](DEVELOPMENT.ko.md#v060)를 참고하세요.
 
 영상이 끊기면 **Flight**로 전환하고 Ubuntu에서 `grep GL_RENDERER ~/.gz/rendering/ogre.log`로 GPU 사용 여부를 확인하세요. 시험 환경에서는 D3D12가 표시되었습니다. 별도 터미널에서 Gazebo에 접근하려면 `export GZ_PARTITION=x500_live_$(id -u)`를 먼저 실행하세요. PX4 소스를 수정한 경우 PX4-Autopilot에서 `make px4_sitl`로 다시 빌드하세요.
 
