@@ -82,6 +82,14 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 
 ## v0.5.0
 
+### Why we removed ArUco Vision Replay
+
+In v0.5.0 we removed the dedicated **Vision Replay** panel from X500 Live. It paired recorded video with saved detections so developers could check marker IDs and corners, review missed detections and see when tracking resumed. It did not detect markers in the live camera feeds.
+
+For flight-script testing, the team needed reliable Python execution, stable PX4 and ROS 2 communication, and a clear view of the flight path and both cameras. The separate demo and detection-file controls added steps to the interface without helping with those tasks. We kept **Camera Replay** for reviewing up to 15 seconds of visible camera footage. Removing the panel simplified the dashboard. The clock stalls were traced separately to simulator rendering.
+
+For precision landing, visual servoing or autonomous pickup, a more useful next step would be to overlay the marker outline, ID and offset from the target center directly on the live downward view. That would let the operator see whether the aircraft is correcting its alignment. This remains a proposal.
+
 ### Why the clock stalled
 
 The dashboard server was still answering requests while the Gazebo world clock stopped advancing. In this lockstep setup, PX4 waits for simulation time. A stalled renderer can therefore delay position, status and landing messages together. The dashboard then reports stale telemetry. An offset change in a PX4 log alone cannot identify the source of a pause.
