@@ -10,7 +10,7 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 
 ## 실시간 모니터 실행
 
-실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. WSL Ubuntu-22.04, ROS 2 Humble, Gazebo Harmonic, `~/PX4-Autopilot`, PX4 버전과 일치하는 메시지를 빌드한 `~/px4_ros2_ws`, MicroXRCEAgent, Python gz.transport13, gz.msgs10, OpenCV, NumPy가 필요합니다. QGroundControl 자동 실행 경로는 `~/QGroundControl-x86_64.AppImage`입니다. [check_version.cmd](check_version.cmd)로 환경을 확인할 수 있습니다.
+실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. **처음이라면** [시뮬레이션 작동 원리](#시뮬레이션-작동-원리)와 [실행 환경 점검](#실행-환경-점검)을 먼저 읽어 보세요. 실행 도구는 이미 설치된 프로그램을 시작합니다. 저장소를 복제해도 필요한 프로그램이 자동으로 설치되지는 않습니다. [오프라인 재생](#샘플-비행-재생)에는 브라우저, HTML 파일, JSON 로그만 있으면 됩니다.
 
 GitHub 소스 ZIP에는 실행 파일이 빠져 있습니다. PowerShell에서 아래 명령을 실행하세요.
 
@@ -19,6 +19,74 @@ GitHub 소스 ZIP에는 실행 파일이 빠져 있습니다. PowerShell에서 �
     .\start_x500_live.cmd
 
 비행 정보가 수신되고 **2/2 LIVE**가 표시되면 [flight_hover.py](flight_hover.py)를 선택하세요. **Preflight Check** 통과 후 **Start SITL Flight**를 누르면 2 m 호버링 후 착륙을 요청합니다. [원형](flight_circle.py)과 [사각형](flight_square.py) 비행도 지원합니다.
+
+## 시뮬레이션 작동 원리
+
+2 m 호버링 실습에서 **Python은 목표 위치를 정하고, PX4는 기체를 제어하며, Gazebo는 그 결과로 기체가 어떻게 움직이는지 계산합니다.** ROS 2는 Python 프로그램과 PX4 사이에서 명령과 측정값을 전달합니다. 브라우저에서는 결과를 확인하고 로컬 세션을 시작하거나 종료할 수 있습니다.
+
+```mermaid
+flowchart LR
+    UI["브라우저"] -->|"실행 요청"| Bridge["X500 Live Python 서버"]
+    Bridge -->|"스크립트 실행"| Script["Python 비행 임무"]
+    Script -->|"Offboard 목표값"| ROS["ROS 2 + px4_msgs"]
+    ROS <-->|"DDS"| Agent["Micro XRCE-DDS Agent"]
+    Agent <-->|"UDP 8888"| PX4["PX4 SITL"]
+    PX4 -->|"모터 명령"| GZ["Gazebo X500"]
+    GZ -->|"센서값과 시뮬레이션 시각"| PX4
+    ROS -->|"비행 데이터"| Bridge
+    GZ -->|"Gazebo Transport로 카메라 영상 전달"| Bridge
+    Bridge -->|"로컬 HTTP로 JSON과 JPEG 전송"| UI
+    QGC["QGroundControl"] <-->|"MAVLink"| PX4
+```
+
+**영상과 비행 데이터의 전송 경로는 서로 다릅니다.** 두 카메라가 보여도 ROS 2가 PX4의 기체 상태를 수신하는지는 별도로 확인해야 합니다. 반면 Gazebo의 시계가 멈추면 시뮬레이션 시간에 맞춰 동작하는 PX4도 영향을 받아 영상과 비행 데이터가 함께 지연될 수 있습니다.
+
+### 실시간 비행에 필요한 환경
+
+| 구성 요소 | X500 Live에서 하는 일 | 준비 사항 |
+| --- | --- | --- |
+| Windows, PowerShell, Git | [실행 도구](start_x500_live.cmd)가 Linux 프로세스를 시작하고 대시보드를 엽니다. Git으로 실행 파일을 포함한 저장소를 내려받습니다. | 저장소 전체를 복제한 폴더에서 CMD를 실행하세요. Python, HTML, 셸 파일은 같은 폴더에 두세요. |
+| WSL 2와 Ubuntu 22.04 | WSL은 Windows에서 Linux를 실행하는 환경입니다. Ubuntu 안에서 시뮬레이터, ROS 2, 비행 스크립트와 로컬 서버가 동작합니다. | 기본 배포판과 관계없이 실행 도구는 이름이 `Ubuntu-22.04`인 배포판을 선택합니다. `~/`는 해당 Ubuntu 사용자의 홈 디렉터리입니다. |
+| ROS 2 Humble과 `rclpy` | ROS 2는 이름이 붙은 통신 채널인 토픽을 통해 프로그램 간 메시지를 전달합니다. Python 라이브러리로 비행 스크립트는 목표값을 발행하고 모니터는 기체 상태를 구독합니다. | 실행 시 `/opt/ros/humble/setup.bash`를 불러옵니다. |
+| `px4_msgs` | 위치, 착륙 상태, 목표값 등 PX4와 Python이 주고받는 메시지의 필드와 자료형을 정의합니다. | PX4와 호환되는 메시지를 `~/px4_ros2_ws`에서 빌드하세요. 이곳의 `install/setup.bash`를 불러옵니다. 모니터는 `vehicle_status_v4`와 `vehicle_local_position_v1` 토픽을 사용합니다. |
+| Micro XRCE-DDS Agent | PX4 내부의 DDS 클라이언트와 ROS 2를 연결해 비행 명령과 기체 상태를 양방향으로 전달합니다. | Ubuntu의 PATH에서 `MicroXRCEAgent`를 실행할 수 있어야 합니다. UDP 8888이 비어 있으면 자동으로 시작합니다. 이미 사용 중이면 어떤 프로세스가 점유했는지 확인하세요. |
+| PX4 SITL | SITL은 비행 제어 소프트웨어를 컴퓨터에서 실행하는 방식입니다. PX4는 비행 가능 상태를 점검하고 기체의 위치를 추정하며 목표값을 모터 명령으로 변환합니다. | `~/PX4-Autopilot`과 SITL 빌드 도구가 필요합니다. 실행 파일이나 Gazebo 설정이 없으면 [시뮬레이터 실행 스크립트](launch_field.sh)가 `make px4_sitl`을 실행합니다. 비행 스크립트는 로컬 `px4-commander`도 사용합니다. |
+| Gazebo Harmonic | X500의 움직임, 센서, 시뮬레이션 시간과 두 카메라 영상을 계산합니다. 별도의 3D 창을 띄우지 않고 서버만 실행합니다. | `gz sim`, OGRE 렌더러, PX4의 X500 모델과 월드 파일이 필요합니다. [pov_world.py](pov_world.py)가 카메라를 포함한 임시 월드를 구성합니다. |
+| Python 3와 영상 라이브러리 | [pov.py](pov.py)가 Gazebo Transport로 영상을 받고 NumPy로 픽셀을 읽어 OpenCV로 JPEG를 만듭니다. | Ubuntu의 `python3`에서 `gz.transport13`, `gz.msgs10.image_pb2`, `numpy`, `cv2`를 불러올 수 있어야 합니다. 나중에 Flight를 선택해도 시작 시 카메라 패키지를 점검합니다. |
+| QGroundControl | PX4의 비행 전 점검 메시지를 보여 주고 MAVLink로 지상국 연결을 유지합니다. 기본 제공 스크립트는 지상국 연결 끊김 여부를 확인합니다. | SITL에 연결하거나 자동 실행을 위해 `~/QGroundControl-x86_64.AppImage`에 실행 권한이 있는 파일을 두세요. |
+| WSLg와 그래픽 드라이버 | WSLg는 Linux 그래픽 앱을 표시하고 Gazebo가 Windows GPU를 사용할 수 있게 합니다. CPU로 영상을 그리면 시뮬레이션 시간이 느려질 수 있습니다. | 카메라 두 대를 사용할 때는 GPU 가속을 권장합니다. 렌더러 확인 방법은 [성능과 점검](#성능과-점검)을 참고하세요. |
+| 브라우저와 로컬 서버 | [x500_live.py](x500_live.py)가 대시보드를 제공하고 선택한 스크립트를 실행하며 비행 정보와 영상을 전달합니다. | 실행 도구가 여는 주소를 사용하세요. 기본 주소는 `http://127.0.0.1:8765/#live`이며 8765~8774 포트를 확인합니다. HTML 파일을 직접 열면 오프라인 모드로 시작합니다. |
+
+### 실행 환경 점검
+
+확인한 환경은 PX4 **v1.18.0**, Gazebo Sim **8.16.0**(Harmonic), Python **3.10.12**, OpenCV **5.0.0**, NumPy **2.2.6**입니다. 이 값은 시험에 사용한 버전이며 최소 요구 버전은 아닙니다. PX4와 ROS 2 메시지 정의는 서로 호환돼야 합니다.
+
+저장소 폴더에서 **PowerShell**을 열고 배포판 이름과 PX4 소스 및 빌드 버전을 확인하세요. [check_version.cmd](check_version.cmd)는 Ubuntu, ROS 2, PX4 정보를 표시합니다. 카메라를 시험하거나 비행을 시작하지 않습니다.
+
+```powershell
+wsl -l -v
+.\check_version.cmd --no-pause Ubuntu-22.04
+wsl -d Ubuntu-22.04
+```
+
+이어서 열린 **Ubuntu 셸**에서 실행 도구가 사용하는 경로와 패키지를 점검하세요. 각 실행 파일의 경로가 나오고 마지막 줄에 `Imports OK`가 표시돼야 합니다.
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/px4_ros2_ws/install/setup.bash
+command -v gz MicroXRCEAgent make flock ss pgrep
+gz sim --versions
+ros2 pkg prefix px4_msgs
+python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy; print('Imports OK')"
+```
+
+영상만 보이고 비행 데이터가 없다면 **X500 Live를 실행한 상태에서** 에이전트를 확인하고 위에서 설정을 불러온 Ubuntu 셸에서 아래 명령을 실행하세요.
+
+```bash
+ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v1|vehicle_land_detected)$'
+```
+
+세 토픽 이름이 모두 표시돼야 합니다. 이름만으로는 최신 데이터가 들어오는지 알 수 없습니다. 대시보드에 지연 경고가 없는지 확인하고 실습을 시작하기 전에 **Preflight Check**를 실행하세요.
 
 ## 주요 버튼
 

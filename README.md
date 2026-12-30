@@ -10,7 +10,7 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 
 ## Run live
 
-Use an isolated simulator with no real flight controller connected. The Windows launcher expects WSL Ubuntu-22.04, ROS 2 Humble, Gazebo Harmonic, PX4 in `~/PX4-Autopilot`, matching PX4 messages in `~/px4_ros2_ws`, MicroXRCEAgent, Python gz.transport13, gz.msgs10, OpenCV and NumPy. Install QGroundControl as `~/QGroundControl-x86_64.AppImage` for automatic startup. Use [check_version.cmd](check_version.cmd) to inspect the environment.
+Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.
 
 Clone the release in PowerShell. GitHub source ZIPs omit the runnable files.
 
@@ -19,6 +19,74 @@ Clone the release in PowerShell. GitHub source ZIPs omit the runnable files.
     .\start_x500_live.cmd
 
 Wait for live telemetry and **2/2 LIVE**. Choose [flight_hover.py](flight_hover.py), run **Preflight Check**, then use **Start SITL Flight** when ready. The hover exercise targets 2 m and requests landing. [Circle](flight_circle.py) and [square](flight_square.py) exercises are also included.
+
+## How the simulation works
+
+In the 2 m hover exercise, **Python chooses the target, PX4 controls the aircraft, and Gazebo simulates what happens next.** ROS 2 carries the commands and measurements between the Python programs and PX4. The browser displays the result and lets you start or stop the local session.
+
+```mermaid
+flowchart LR
+    UI["Browser"] -->|"Launch request"| Bridge["X500 Live Python server"]
+    Bridge -->|"Start script"| Script["Python mission"]
+    Script -->|"Offboard targets"| ROS["ROS 2 + px4_msgs"]
+    ROS <-->|"DDS"| Agent["Micro XRCE-DDS Agent"]
+    Agent <-->|"UDP 8888"| PX4["PX4 SITL"]
+    PX4 -->|"Motor commands"| GZ["Gazebo X500"]
+    GZ -->|"Sensors and clock"| PX4
+    ROS -->|"Flight telemetry"| Bridge
+    GZ -->|"Camera images via Gazebo Transport"| Bridge
+    Bridge -->|"JSON and JPEG over localhost"| UI
+    QGC["QGroundControl"] <-->|"MAVLink"| PX4
+```
+
+**Video and flight data take different paths.** Seeing both cameras confirms that Gazebo is sending images. It does not confirm that ROS 2 is receiving PX4 status. If the world clock itself stalls, both paths can fall behind because PX4 advances with simulation time.
+
+### Live environment
+
+| Component | Role in X500 Live | What to prepare |
+| --- | --- | --- |
+| Windows, PowerShell and Git | [The launcher](start_x500_live.cmd) starts the Linux processes and opens the dashboard. Git retrieves the runnable files. | Run the CMD from the complete checkout. Keep its Python, HTML and shell files together. |
+| WSL 2 and Ubuntu 22.04 | WSL runs Linux on Windows. Ubuntu hosts the simulator, ROS 2, flight scripts and local server. | The launcher explicitly selects the distribution named `Ubuntu-22.04`, even if another distribution is the default. Paths beginning with `~/` refer to that Ubuntu user's home. |
+| ROS 2 Humble and `rclpy` | ROS 2 lets programs exchange messages on named topics. Its Python library lets the mission publish targets and the monitor subscribe to vehicle state. | The supervisor loads `/opt/ros/humble/setup.bash`. |
+| `px4_msgs` | Defines the fields and types shared by PX4 and Python, including position, landing state and setpoints. | Build matching messages in `~/px4_ros2_ws`. The launcher sources `install/setup.bash` there. This monitor expects `vehicle_status_v4` and `vehicle_local_position_v1`. |
+| Micro XRCE-DDS Agent | Connects PX4's internal DDS client to ROS 2 so commands and telemetry can cross between them. | Put `MicroXRCEAgent` on Ubuntu's PATH. The supervisor starts it on UDP 8888 when free. Check any existing listener before starting another agent. |
+| PX4 SITL | Software-in-the-loop runs the autopilot on the computer. PX4 checks readiness, estimates position and converts targets into motor commands. | Use `~/PX4-Autopilot` with SITL build dependencies. [The field launcher](launch_field.sh) runs `make px4_sitl` if the binary or Gazebo setup is missing. The scripts also use the local `px4-commander` executable. |
+| Gazebo Harmonic | Simulates X500 motion, sensors, world time and both cameras. The server runs without a separate 3D window. | Install `gz sim`, the OGRE renderer and PX4's X500 model and world resources. [pov_world.py](pov_world.py) builds a temporary camera world. |
+| Python 3 and image libraries | [pov.py](pov.py) uses Gazebo Transport to receive images, NumPy to read pixels and OpenCV to encode JPEGs. | Ubuntu's `python3` must import `gz.transport13`, `gz.msgs10.image_pb2`, `numpy` and `cv2`. The launcher checks camera packages even if you later select Flight. |
+| QGroundControl | Shows PX4 preflight messages and maintains the ground-station connection over MAVLink. The bundled missions check for a lost connection. | Connect it to SITL or place the executable at `~/QGroundControl-x86_64.AppImage` for automatic startup. |
+| WSLg and graphics driver | WSLg displays Linux GUI applications and can give Gazebo access to the Windows GPU. CPU rendering can slow the simulation clock. | Prefer GPU acceleration for two cameras. See [Performance](#performance) for the renderer check. |
+| Browser and local server | [x500_live.py](x500_live.py) serves the dashboard, runs selected scripts and supplies telemetry and frames. | Open the launcher's local URL, normally `http://127.0.0.1:8765/#live`. It checks ports 8765–8774. Opening the HTML file directly starts offline mode. |
+
+### Check your environment
+
+The reference installation used PX4 **v1.18.0**, Gazebo Sim **8.16.0** (Harmonic), Python **3.10.12**, OpenCV **5.0.0** and NumPy **2.2.6**. These are tested versions, not minimum versions. Keep PX4 and the ROS 2 message definitions compatible.
+
+From the checkout in **PowerShell**, check the distribution name and compare the PX4 source and build versions. [check_version.cmd](check_version.cmd) reports Ubuntu, ROS 2 and PX4. It does not test the camera or start a flight.
+
+```powershell
+wsl -l -v
+.\check_version.cmd --no-pause Ubuntu-22.04
+wsl -d Ubuntu-22.04
+```
+
+In the **Ubuntu shell** that opens, check the same paths and imports used at launch. Each command lookup should print a path. The last line should print `Imports OK`.
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/px4_ros2_ws/install/setup.bash
+command -v gz MicroXRCEAgent make flock ss pgrep
+gz sim --versions
+ros2 pkg prefix px4_msgs
+python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy; print('Imports OK')"
+```
+
+If video works but telemetry is missing, check the agent and the following topics **while X500 Live is running** in the same sourced Ubuntu shell.
+
+```bash
+ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v1|vehicle_land_detected)$'
+```
+
+All three names should appear. Topic discovery alone cannot confirm fresh data. Check the dashboard for delay warnings and run **Preflight Check** before starting the exercise.
 
 ## Button guide
 
