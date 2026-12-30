@@ -10,7 +10,6 @@ Runs without x500_hover.py or a separate flight node.
 """
 import argparse
 import math
-import re
 import subprocess
 import sys
 import time
@@ -55,10 +54,8 @@ def settled(p, goal):
 
 def simulator():
     require(COMMANDER.is_file(), f"Local PX4 SITL executable missing at {COMMANDER}.")
-    result = subprocess.run(["gz", "model", "--list"], capture_output=True,
-                            text=True, timeout=8, check=True)
-    models = re.findall(r"\bx500(?:_\w+)?\b", result.stdout)
-    require(models == ["x500_0"], f"Expected one x500_0 in Gazebo. Found {models}.")
+    from sitl_guard import check_x500
+    check_x500()
 
 
 def commander(*args):
@@ -283,6 +280,9 @@ def main():
             print(f"Waypoint {i} · North {x:.1f} m, east {y:.1f} m, altitude {-z:.1f} m")
         return
     simulator()
+    # The example uses scalar math. Avoid a CPU burst during NumPy import.
+    import os
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     import rclpy
     from rclpy.qos import qos_profile_sensor_data
     from rclpy.signals import SignalHandlerOptions

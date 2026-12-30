@@ -10,7 +10,6 @@
 """
 import argparse
 import math
-import re
 import subprocess
 import sys
 import time
@@ -70,10 +69,8 @@ def settled(p, goal):
 
 def simulator():
     require(COMMANDER.is_file(), f"로컬 PX4 SITL 실행 파일 없음: {COMMANDER}")
-    result = subprocess.run(["gz", "model", "--list"], capture_output=True,
-                            text=True, timeout=8, check=True)
-    models = re.findall(r"\bx500(?:_\w+)?\b", result.stdout)
-    require(models == ["x500_0"], f"Gazebo에서 x500_0 한 대가 필요합니다. 검색 결과 {models}")
+    from sitl_guard import check_x500
+    check_x500()
 
 
 def commander(*args):
@@ -325,6 +322,9 @@ def main():
             print(f"{t:5.1f}  {x:6.2f}  {y:6.2f}  {-z:5.2f}  {math.hypot(*v):5.2f}")
         return
     simulator()
+    # The example uses scalar math. Avoid a CPU burst during NumPy import.
+    import os
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     import rclpy
     from rclpy.qos import qos_profile_sensor_data
     from rclpy.signals import SignalHandlerOptions

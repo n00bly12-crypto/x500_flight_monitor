@@ -8,6 +8,7 @@ import math
 import os
 import secrets
 import shlex
+import socket
 import struct
 import subprocess
 import sys
@@ -275,10 +276,15 @@ class FlightRunner:
             with log.open("wb") as output:
                 output.write(note.encode())
                 output.flush()
-                process = subprocess.Popen(
-                    [sys.executable, "-u", str(script), *argv], env=env, pass_fds=(slot_fd,),
-                    stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
-                )
+                server, child = socket.socketpair()
+                with child:
+                    env["X500_SCENE_FD"] = str(child.fileno())
+                    threading.Thread(target=sitl_guard.serve_check, args=(server,), daemon=True).start()
+                    process = subprocess.Popen(
+                        [sys.executable, "-u", str(script), *argv], env=env,
+                        pass_fds=(slot_fd, child.fileno()), stdin=subprocess.DEVNULL,
+                        stdout=output, stderr=subprocess.STDOUT,
+                    )
         except OSError:
             directory.cleanup()
             raise
@@ -536,6 +542,7 @@ def main():
     monitor = Monitor()
     cameras = Cameras()
     cameras.start()
+    threading.Thread(target=sitl_guard.warm_scene, daemon=True).start()
     handler = make_handler(monitor, FlightRunner(monitor), args.port, cameras)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         server.stop_requested = threading.Event()

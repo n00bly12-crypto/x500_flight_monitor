@@ -1,9 +1,9 @@
 """Launch coordination for both local X500 SITL dashboards, Linux/WSL only."""
 from pathlib import Path
 import os
-import re
 import socket
 import subprocess
+import threading
 import time
 
 HOLD, OFFBOARD, LAND = 4, 14, 18
@@ -56,15 +56,68 @@ def request_hold():
         raise RuntimeError("Local SITL did not accept Hold. No script started.") from exc
 
 
+_scene_lock = threading.Lock()
+_scene_node = None
+
+
+def check_x500():
+    """Ask the launching monitor for a new check, or query directly when standalone."""
+    fd = os.environ.pop("X500_SCENE_FD", None)
+    if fd is None:
+        return query_scene()
+    with socket.socket(fileno=int(fd)) as channel:
+        channel.settimeout(6)
+        channel.sendall(b"?")
+        if channel.recv(1) != b"Y":
+            raise RuntimeError("Gazebo did not confirm one x500_0 in the default world.")
+
+
+def serve_check(channel):
+    # A private, one-shot socket inherited only by the launched script.
+    with channel:
+        channel.settimeout(10)
+        try:
+            if channel.recv(1) == b"?":
+                query_scene()
+                channel.sendall(b"Y")
+        except (OSError, RuntimeError):
+            return  # EOF fails the check in the child.
+
+
+def warm_scene():
+    # Complete initial transport discovery early. Never cache model results.
+    for _ in range(5):
+        try:
+            query_scene()
+            return
+        except RuntimeError:
+            time.sleep(1)
+
+
+def query_scene():
+    """Reuse the transport connection, reading the current scene every time."""
+    global _scene_node
+    try:
+        from gz.transport13 import Node
+        from gz.msgs10.empty_pb2 import Empty
+        from gz.msgs10.scene_pb2 import Scene
+        from gz.msgs10.stringmsg_v_pb2 import StringMsg_V
+        with _scene_lock:
+            if _scene_node is None:
+                _scene_node = Node()
+            ok, worlds = _scene_node.request("/gazebo/worlds", Empty(), Empty, StringMsg_V, 2000)
+            if not ok or list(worlds.data) != ["default"]:
+                raise RuntimeError("Expected one Gazebo world named default.")
+            ok, scene = _scene_node.request("/world/default/scene/info", Empty(), Empty, Scene, 2500)
+    except (ImportError, OSError, ValueError) as exc:
+        raise RuntimeError("Cannot query Gazebo. Check the Harmonic Python bindings.") from exc
+    if not ok or [m.name for m in scene.model if m.name.startswith("x500")] != ["x500_0"]:
+        raise RuntimeError("Expected one Gazebo X500 named x500_0.")
+
+
 def prepare(m, argv):
     ground(m)
-    try:
-        models = subprocess.check_output(["gz", "model", "--list"], timeout=5, text=True,
-                                         stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError("Gazebo did not answer. Check the simulator clock.") from exc
-    if re.findall(r"(?m)^\s*-\s+(x500\S*)", models) != ["x500_0"]:
-        raise RuntimeError("Expected one Gazebo X500 named x500_0.")
+    query_scene()
     state = ground(m)
     if "--check" not in argv and "--fly-sitl" not in argv:
         return ""

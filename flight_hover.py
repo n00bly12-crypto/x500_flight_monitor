@@ -27,10 +27,8 @@ def require(ok, reason):
 
 def check_simulator():
     require(COMMANDER.is_file(), f"Check the SITL executable at {COMMANDER}.")
-    models = subprocess.check_output(
-        ["gz", "model", "--list"], text=True, timeout=10,
-        stderr=subprocess.DEVNULL)
-    require("x500_0" in models.split(), "Could not find x500_0 in Gazebo.")
+    from sitl_guard import check_x500
+    check_x500()
     print("Gazebo model = x500_0")
 
 
@@ -214,6 +212,9 @@ def main():
     args = parser.parse_args()
     check_simulator()
     global rclpy
+    # The example uses scalar math. Avoid a CPU burst during NumPy import.
+    import os
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     import rclpy
     from rclpy.signals import SignalHandlerOptions
     from rclpy.qos import qos_profile_sensor_data

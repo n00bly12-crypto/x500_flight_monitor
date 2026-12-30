@@ -82,6 +82,13 @@ The **Observed Flight Phase** sits under the script controls, beside the existin
 
 ## v0.5.0
 
+### Screenshots
+
+| X500 Live dashboard | Gazebo simulation |
+| --- | --- |
+| [![Browser dashboard showing both live cameras, the 3D climb and horizontal drift](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![Gazebo showing the simulated X500 on the marked landing pad beside the runway](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
+| During the 2 m hover exercise, the dashboard shows 1.88 m and both cameras at 8 FPS. | After landing, the external view shows the same X500 and the H visible in the downward camera. The 3D window is optional. |
+
 ### Why we removed ArUco Vision Replay
 
 Flight-script testing focused on PX4 and ROS 2 communication, the flight path and both camera views. We removed the unused ArUco panel to simplify the dashboard and kept **Camera Replay**.
@@ -155,3 +162,22 @@ We ran `flight_hover.py` twice with both cameras on in headless Chrome on Window
 Both flights landed, disarmed and returned to Hold. The longest position gap was 67 ms in each run. Camera gaps over 130 ms occurred during Python startup before arming. Gazebo's clock briefly slowed at launch and ran near real time in flight. Two short hovers on one GPU cannot establish long-mission performance. Separate browser tests covered telemetry fallback, camera loss, layout switching, replay and shutdown.
 
 After landing and disarming, export your log and use **Stop X500 Live**. Wait for **Stopped** before closing the tab.
+
+### Follow-up on main · Camera timing and widescreen controls
+
+We measured image load intervals from the launch click through landing, and sampled Gazebo's clock separately. The published v0.6.0 build had gaps of up to 151 ms before arming. Three idle `gz model --list` probes produced clock gaps of 102–105 ms. A direct scene request in a running process took the clock gap down to 4–6 ms, but starting a separate Gazebo client in the flight script still produced a 145 ms camera gap.
+
+The monitor now opens the Gazebo connection during startup. The launcher and the bundled scripts each request a fresh scene check over that connection. A private socket carries the script's request and response. A missing reply, unexpected world or anything other than one X500 named `x500_0` blocks launch. Keep `sitl_guard.py` with the bundled scripts. Flight setpoints, PX4 mode checks and landing logic are unchanged.
+
+We reduced the camera pairing deadline from 40 to 24 ms and tried 25 FPS. Importing PX4 messages brought the Python process to 16 threads on this PC. The scalar flight examples now default OpenBLAS to one thread if no setting is supplied.
+
+| Test | FPS per camera | 95th percentile gap | Longest camera gap |
+| --- | --- | --- | --- |
+| v0.6.0 | 19.8 / 19.8 | 58 / 58 ms | 151 / 149 ms |
+| 20 FPS | 20.0 | 58 ms | 90 ms |
+| 25 FPS | 24.9 / 25.0 | 47 / 47 ms | 99 / 102 ms |
+| 25 FPS + OpenBLAS × 1 | 25.0 / 25.0 | 47 / 46 ms | 63 / 65 ms |
+
+Slashes separate runs. The final two 2 m hovers delivered all 976 and 990 position samples, with 48.5 and 48.2 displayed position changes per second. Both landed, disarmed and returned to Hold. The circle and square scripts passed ground checks only. We started each flight about 11 seconds after opening the dashboard. These figures exclude initial camera startup and do not predict long missions or other GPUs.
+
+At widths of 1100 CSS pixels and above, **Flight Script** sits to the right of the cameras and plots. **Camera Replay** and **Flight Data** expand across the bottom. Narrower windows stack the controls below the cameras.

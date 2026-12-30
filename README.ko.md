@@ -8,13 +8,6 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 > **탭을 닫기 전에 오른쪽 위의 Stop X500 Live를 꼭 누르세요.**
 > 브라우저만 닫으면 시뮬레이터는 계속 실행됩니다. 정상 종료 시 착륙과 시동 해제를 확인하고 필요한 로그를 저장한 뒤 **Stop X500 Live**를 한 번 누르세요. **Stopped**가 표시된 후 탭을 닫으세요. 종료하지 않으면 다음 실행 시 이전 월드에 연결되거나 포트 충돌이 발생할 수 있습니다.
 
-## 실행 화면
-
-| X500 Live 대시보드 | Gazebo 시뮬레이션 |
-| --- | --- |
-| [![전방·하방 실시간 영상과 3D 상승 궤적, 수평 이탈 거리가 표시된 브라우저 화면](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![활주로 옆 착륙 패드 위의 X500을 보여 주는 Gazebo 화면](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
-| 이전 버전의 2 m 호버링 실습 중 고도 1.88 m에서 전방과 하방 카메라가 각각 8 FPS로 동작하는 모습입니다. | 착륙 후 외부 시점에서 본 같은 기체와 하방 카메라에 보였던 H 표식입니다. 3D 창은 필요할 때만 열 수 있습니다. |
-
 ## 실시간 모니터 실행
 
 실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. **처음이라면** [시뮬레이션 작동 원리](#시뮬레이션-작동-원리)와 [실행 환경 점검](#실행-환경-점검)을 먼저 읽어 보세요. 실행 도구는 이미 설치된 프로그램을 시작합니다. 저장소를 복제해도 필요한 프로그램이 자동으로 설치되지는 않습니다. [오프라인 재생](#샘플-비행-재생)에는 브라우저, HTML 파일, JSON 로그만 있으면 됩니다.
@@ -113,7 +106,9 @@ ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v
 
 ## 성능과 점검
 
-두 차례 2 m 호버링 시험에서 카메라당 평균 19.8 FPS를 기록했습니다. 영상 요청은 비행당 두 건이었고 위치는 초당 49.0~49.8회 갱신됐습니다. 시동 전 Python 실행 단계에서 영상 간격이 최대 151 ms까지 늘었습니다. [최적화 과정과 시험 범위](DEVELOPMENT.ko.md#v060)를 참고하세요.
+최신 main 브랜치에서 2 m 호버링을 두 번 시험했습니다. 두 카메라 모두 평균 25 FPS를 기록했고 최대 영상 간격은 151 ms에서 65 ms로 줄었습니다. [최적화 과정과 시험 범위](DEVELOPMENT.ko.md#v060)에서 배포본과 비교할 수 있습니다.
+
+브라우저 너비가 1100 CSS 픽셀 이상이면 **Flight Script**가 카메라와 경로 화면 오른쪽에 표시됩니다. **Camera Replay**와 **Flight Data**는 아래에서 전체 너비로 펼쳐집니다. 창이 좁으면 실행 패널이 카메라 아래로 이동합니다.
 
 영상이 끊기면 **Flight**로 전환하고 Ubuntu에서 `grep GL_RENDERER ~/.gz/rendering/ogre.log`로 GPU 사용 여부를 확인하세요. 시험 환경에서는 D3D12가 표시되었습니다. 별도 터미널에서 Gazebo에 접근하려면 `export GZ_PARTITION=x500_live_$(id -u)`를 먼저 실행하세요. PX4 소스를 수정한 경우 PX4-Autopilot에서 `make px4_sitl`로 다시 빌드하세요.
 

@@ -8,13 +8,6 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 > **Use Stop X500 Live in the upper right before closing the dashboard.**
 > Closing the tab leaves the simulation running. For a normal shutdown, wait for landing and disarm, export any logs you want, press **Stop X500 Live** once and wait for **Stopped**. A new session can otherwise reconnect to an old world or find its ports occupied.
 
-## Screenshots
-
-| X500 Live dashboard | Gazebo simulation |
-| --- | --- |
-| [![Browser dashboard showing both live cameras, the 3D climb and horizontal drift](docs/screenshots/dashboard-live.png)](docs/screenshots/dashboard-live.png) | [![Gazebo showing the simulated X500 on the marked landing pad beside the runway](docs/screenshots/gazebo-live.png)](docs/screenshots/gazebo-live.png) |
-| In this earlier build, during the 2 m hover exercise, the dashboard shows 1.88 m and both cameras at 8 FPS. | After landing, the external view shows the same X500 and the H visible in the downward camera. The 3D window is optional. |
-
 ## Run live
 
 Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.
@@ -113,7 +106,9 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-Two 2 m hover tests averaged 19.8 FPS per camera with just two camera requests per session. Position updates reached 49.0–49.8 per second. Camera gaps reached 151 ms during Python startup before arming. [Read the optimization tests and limitations](DEVELOPMENT.md#v060).
+In two 2 m hovers on main, each camera averaged 25 FPS. The longest camera gap fell from 151 ms in the tagged release to 65 ms. [See the measurements and test limits](DEVELOPMENT.md#v060).
+
+At widths of 1100 CSS pixels and above, **Flight Script** sits to the right of the cameras and plots. **Camera Replay** and **Flight Data** expand across the bottom. Narrower windows stack the controls below the cameras.
 
 If both cameras stall, try **Flight** and check `grep GL_RENDERER ~/.gz/rendering/ogre.log` in Ubuntu. The tested GPU path reported D3D12. For manual Gazebo tools, first run `export GZ_PARTITION=x500_live_$(id -u)`. Rebuild with `make px4_sitl` inside PX4-Autopilot after changing PX4 source.
 

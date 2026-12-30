@@ -194,11 +194,38 @@ h1 small {font-weight:400;vertical-align:middle}
 #stopMessage {margin:.6rem 0 0; color:var(--muted);font-size:.9rem}
 #stopMessage:empty {display:none}
 @media(max-width:660px){.session-actions{gap:.4rem}#camStatus{display:none}#stopSession{font-size:.85rem}}
+@media(min-width:1100px){
+ main {width:min(100% - 3rem,clamp(1000px,calc(139vh - 90px),1500px));margin-top:1rem}
+ .workspace:has(.cameras:not([hidden])) {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25%,370px);
+  column-gap:1.5rem
+ }
+ .cameras {border-bottom:0;min-width:0}
+ .script-pane {min-width:0;border-left:1px solid var(--border);padding-left:1.5rem}
+ .launch h2 {min-height:2.15rem;display:flex;align-items:center;margin-bottom:.9rem}
+ .launch-controls,.argument-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}
+ .launch-controls button,.argument-controls button {padding:.45rem}
+ #flight-args {width:100%;min-width:0}
+ #flight-name {font-size:.9rem}
+ #launch-status,.launch-arguments,#flight-console {margin-top:.85rem;overflow-wrap:anywhere}
+ .flight-phase {margin-top:1.25rem;border:0;border-top:1px solid var(--border);padding:1rem 0 0}
+ #phase-label {display:block;font-size:1.1rem;margin:.25rem 0}
+ #phase-current {margin-bottom:1rem}
+ #phase-history {padding-left:0}
+ #visionTime {min-width:12rem}
+}
+@media(min-width:1100px) and (max-height:840px){
+ main {margin-top:.5rem}
+ header {padding-bottom:.5rem}
+ .cameras,.launch {padding:.55rem 0}
+ .feeds {margin-top:.45rem;row-gap:.55rem}
+}
 </style>
 <main>
 <header><div class="row"><h1>X500 Live <small>v0.6.0</small></h1><div class="session-actions"><small id="camStatus" role="status"></small>
 <button type="button" id="stopSession" disabled title="Immediately end this local simulation and its running script. This does not request a landing.">Stop X500 Live</button></div></div>
 <p id="stopMessage" role="status" aria-live="polite"></p></header>
+<div class="workspace">
 <section class="cameras" aria-label="Onboard cameras">
 <div class="row"><h2 id="viewTitle">Onboard Cameras</h2><div class="tools"><button id="aim" aria-pressed="true">Crosshair</button><div class="seg">
 <button data-view="both" aria-pressed="true">Stacked</button><button data-view="front" aria-pressed="false">Front</button><button data-view="down" aria-pressed="false">Down</button><button data-view="flight" aria-pressed="false">Flight</button></div></div></div>
@@ -227,6 +254,7 @@ h1 small {font-weight:400;vertical-align:middle}
 </div>
 <p class="sub" id="feedNotes" hidden></p>
 </section>
+<div class="script-pane">
 <section class="launch" aria-labelledby="flight-script-title">
 <h2 id="flight-script-title">Flight Script</h2>
 <div class="launch-controls">
@@ -257,6 +285,8 @@ h1 small {font-weight:400;vertical-align:middle}
 </section>
 </section>
 <div id="notice" hidden role="status"></div>
+</div>
+</div>
 <details id="vision" class="fold-panel"><summary>Camera Replay <small id="bufferStatus"></small></summary>
 <div id="historyControls" class="tools"><button id="visionPlay">Play</button><input type="range" min="0" max="0" step="1" value="0" id="visionTime" aria-label="Camera replay time"><span id="visionClock"></span><button id="resume">Return to Live</button><small id="visionHint"></small></div></details>
 <details class="fold-panel" id="tracks"><summary>Flight Data</summary><div class="sub" id="source"></div>
@@ -1147,7 +1177,7 @@ function receiveFrame(v,blob,stamp){
  if(visible.length===1||!stamp)return publish([v]);
  if(camera[other].pending?.stamp===stamp)return publish(views);
  // A burst of unmatched frames must not keep extending the first deadline.
- if(!waiting)c.timer=setTimeout(()=>publish([v]),40)
+ if(!waiting)c.timer=setTimeout(()=>publish([v]),24)
 }
 async function readVideo(v,c){
  const controller=c.controller=new AbortController();
