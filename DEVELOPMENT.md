@@ -181,3 +181,16 @@ We reduced the camera pairing deadline from 40 to 24 ms and tried 25 FPS. Import
 Slashes separate runs. The final two 2 m hovers delivered all 976 and 990 position samples, with 48.5 and 48.2 displayed position changes per second. Both landed, disarmed and returned to Hold. The circle and square scripts passed ground checks only. We started each flight about 11 seconds after opening the dashboard. These figures exclude initial camera startup and do not predict long missions or other GPUs.
 
 At widths of 1100 CSS pixels and above, **Flight Script** sits to the right of the cameras and plots. **Camera Replay** and **Flight Data** expand across the bottom. Narrower windows stack the controls below the cameras.
+
+### Dashboard redraw performance
+
+The 3D path and horizontal track reuse projected trail segments while the view stays unchanged. Seeking backwards, rotating, resizing or changing scale rebuilds the path when needed. The dashboard refreshes folded **Flight Data** controls when opened and draws live charts as they approach the viewport. Recording continues throughout.
+
+With **Flight Data** folded, a headless Chrome benchmark measured the median time spent in the dashboard render function over 70 redraws after 10 warm-up frames.
+
+| Starting samples | Previous | Updated |
+| --- | --- | --- |
+| 900 | 2.8 ms | 1.2 ms |
+| 90,000 | 2.3 ms | 1.0 ms |
+
+Two simulated 2 m hovers on the updated build averaged 25 FPS per camera and 50 displayed position changes per second. All 974 and 980 samples reached the browser. The longest camera intervals were 86 ms with Flight Data open and 96 ms with it folded. The previous dashboard reached 89 ms in the same session. The tests show lower redraw cost, with no demonstrated reduction in peak camera gaps. Flight logic and safety checks are unchanged.
