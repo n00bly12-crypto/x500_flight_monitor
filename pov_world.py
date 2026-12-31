@@ -7,6 +7,25 @@ import xml.etree.ElementTree as ET
 ROOT = Path.home() / 'PX4-Autopilot/Tools/simulation/gz'
 
 
+def write_boxes(path, boxes):
+    """Batch equal-colour field visuals into a single flat-shaded OBJ."""
+    faces = ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+             (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))
+    with path.open('w', encoding='ascii') as mesh:
+        for i, (x, y, z, w, h, depth, angle) in enumerate(boxes):
+            c, s = math.cos(angle), math.sin(angle)
+            for dz in (-depth/2, depth/2):
+                for dx, dy in ((-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)):
+                    mesh.write(f'v {x+c*dx-s*dy:.9f} {y+s*dx+c*dy:.9f} {z+dz:.9f}\n')
+            for j, (normal, face) in enumerate(zip(
+                    ((0, 0, -1), (0, 0, 1), (s, -c, 0), (c, s, 0),
+                     (-s, c, 0), (-c, -s, 0)), faces)):
+                mesh.write('vn %f %f %f\n' % normal)
+                indices = [f'{8*i+k+1}//{6*i+j+1}' for k in face]
+                a, b, d, e = indices
+                mesh.write(f'f {a} {b} {d}\nf {a} {d} {e}\n')
+
+
 def prepare(folder, preview=False):
     source = ROOT / 'models/x500_base'
     model = folder / 'x500_base'
@@ -41,13 +60,9 @@ def prepare(folder, preview=False):
     for key in ('ambient', 'diffuse'):
         plane.find('visual/material/' + key).text = '.22 .36 .22 1'
     # Visual references only. Physics and collision geometry are unchanged.
+    batches = {}
     def mark(x, y, z, w, h, colour, angle=0, depth=.001):
-        rgb = ' '.join(str(int(colour[i:i+2],16)/255) for i in (0,2,4))
-        plane.append(ET.fromstring(f"""<visual name="field_{len(plane)}">
-          <pose>{x} {y} {z} 0 0 {angle}</pose><cast_shadows>false</cast_shadows>
-          <geometry><box><size>{w} {h} {depth}</size></box></geometry>
-          <material><ambient>{rgb} 1</ambient><diffuse>{rgb} 1</diffuse></material>
-          </visual>"""))
+        batches.setdefault(colour, []).append((x, y, z, w, h, depth, angle))
     white, gold = 'edece2', 'ff9b16'
     mark(15, 0, .001, 55, 8, '313a40')
     for side in (-1,1):
@@ -75,6 +90,15 @@ def prepare(folder, preview=False):
     for side in (-1,1):
         mark(0, side*.265, .007, .96, .14, white)
     mark(0, 0, .007, .14, .46, white)
+    for colour, boxes in batches.items():
+        mesh = folder / f'field_{colour}.obj'
+        write_boxes(mesh, boxes)
+        rgb = ' '.join(str(int(colour[i:i+2],16)/255) for i in (0,2,4))
+        plane.append(ET.fromstring(f"""<visual name="field_{colour}">
+          <cast_shadows>false</cast_shadows>
+          <geometry><mesh><uri>{mesh.resolve().as_uri()}</uri></mesh></geometry>
+          <material><ambient>{rgb} 1</ambient><diffuse>{rgb} 1</diffuse></material>
+          </visual>"""))
     if preview:
         world.append(ET.fromstring("""<include><uri>model://x500</uri>
           <name>preview</name><static>true</static><pose>0 0 3.45 0 0 0</pose></include>"""))

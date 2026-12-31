@@ -6,7 +6,9 @@ import time
 class Cameras:
     def __init__(self):
         self.frames = {}
-        self.ready = threading.Condition()
+        lock = threading.Lock()
+        self.demand = threading.Condition(lock)
+        self.ready = {view: threading.Condition(lock) for view in ('front', 'down')}
         self.error = None
         self.node = None
         self.until = {}
@@ -40,10 +42,10 @@ class Cameras:
                         pixels = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
                     ok, jpg = cv2.imencode('.jpg', pixels, [cv2.IMWRITE_JPEG_QUALITY, 84])
                     if ok:
-                        with self.ready:
+                        with self.ready[view]:
                             t = msg.header.stamp
                             self.frames[view] = (time.monotonic_ns(), jpg.tobytes(), t.sec * 10**9 + t.nsec)
-                            self.ready.notify_all()
+                            self.ready[view].notify_all()
                 return receive
 
             for view in ('front', 'down'):
@@ -53,18 +55,19 @@ class Cameras:
                 # Keep transport operations outside the callback lock.
                 active = set()
                 while True:
-                    with self.ready:
+                    with self.demand:
                         now = time.monotonic()
                         wanted = {v for v, end in self.until.items() if end > now}
                         if wanted == active:
-                            self.ready.wait_for(lambda: any(
-                                (self.until.get(v, 0) > time.monotonic()) != (v in active)
-                                for v in self.callbacks), .5)
+                            # Renewals extend a lease. Only a new viewer needs
+                            # to wake this thread before the earliest expiry.
+                            delay = min((self.until[v] - now for v in active), default=None)
+                            self.demand.wait(delay)
                             continue
                     for v in active - wanted:
                         if self.node.unsubscribe('/x500_live/' + v):
                             active.remove(v)
-                            with self.ready:
+                            with self.demand:
                                 self.frames.pop(v, None)
                     for v in wanted - active:
                         if self.node.subscribe(Image, '/x500_live/' + v, self.callbacks[v]):
@@ -78,12 +81,14 @@ class Cameras:
             print('Camera backend unavailable:', exc)
 
     def next_frame(self, view, after):
-        with self.ready:
-            self.until[view] = time.monotonic() + 1.5
-            self.ready.notify_all()
+        with self.ready[view]:
+            now = time.monotonic()
+            if self.until.get(view, 0) <= now:
+                self.demand.notify()
+            self.until[view] = now + 1.5
             def fresh():
                 stamp = self.frames.get(view, (0,))[0]
                 return stamp != after and time.monotonic_ns() - stamp < 1_000_000_000
-            if self.ready.wait_for(fresh, 1.0):
+            if self.ready[view].wait_for(fresh, 1.0):
                 return self.frames[view]
         return None

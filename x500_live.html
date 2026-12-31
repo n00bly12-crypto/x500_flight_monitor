@@ -390,32 +390,12 @@ function line(g,pts,col,width=1,dash=[]){
 function dot(g,x,y,r,col){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill()}
 function txt(g,s,x,y,col=muted,align='center',size=11){g.fillStyle=col;g.textAlign=align;g.font=size+'px '+chartFont;g.textBaseline='middle';g.fillText(s,x,y)}
 function ellipse(g,x,y,a,b,c,stroke){g.beginPath();g.ellipse(x,y,a,b,0,0,2*Math.PI);g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
-// Only the two spatial views use stable projections. Charts rescale with time.
-const spatialPaths=new WeakMap();
-function trail(g,d,time,proj,col,width=2,from=0,projection=null){
+function trail(g,d,time,proj,col,width=2,from=0){
  const a=d.rows;if(!a.length||time<a[0][0]||time<from)return;
  let n=indexAt(a,time), first=indexAt(a,from),pts=[];
  if(a[first][0]<from)first++;
  if(first>n)return;
  const stride=Math.max(1,Math.ceil((n-first)/1500));
- if(projection!==null&&n-first>=32){
-  let paths=spatialPaths.get(a);
-  if(!paths){paths=new Map();spatialPaths.set(a,paths)}
-  let entry=paths.get(g);
-  if(!entry||entry.projection!==projection||entry.stride!==stride||
-     entry.first!==first||entry.n>n||entry.last!==a[entry.n]){
-   entry={projection,stride,first,path:new Path2D(),next:first+stride};
-   entry.path.moveTo(...proj(a[first]));
-   paths.set(g,entry)
-  }
-  for(;entry.next<=n;entry.next+=stride)entry.path.lineTo(...proj(a[entry.next]));
-  entry.n=n;entry.last=a[n];
-  // The last point can fall between stride boundaries. Keep it out of the cache.
-  let path=entry.path;
-  if(entry.next-stride!==n){path=new Path2D(path);path.lineTo(...proj(a[n]))}
-  g.strokeStyle=col;g.lineWidth=width;g.stroke(path);
-  return
- }
  for(let j=first;j<=n;j+=stride)pts.push(proj(a[j]));pts.push(proj(a[n]));line(g,pts,col,width)
 }
 function airTime(s){let e=data.events;return Math.max(0,Math.min(s,e.touch??s)-(e.lift??s))}
@@ -511,9 +491,8 @@ function scene(p,flying){
  const proj=r=>project(r[1]/100,r[2]/100,r[3]);
  const point=proj(p),ground=project(p[1]/100,p[2]/100,0);
  line(g,[ground,point],'#939393',1,[2,3]);
- const projection=[w,h,yaw,zoom].join('/');
- if(pinned)trail(g,pinned,t,proj,compareColor,1.5,0,projection);
- trail(g,data,t,proj,trackColor,1.9,0,projection);
+ if(pinned)trail(g,pinned,t,proj,compareColor,1.5);
+ trail(g,data,t,proj,trackColor,1.9);
  drawDrone(g,point,p[5],tilt,droneSize,flying);
  const [x,y]=point,label=p[3].toFixed(2)+' m';
  g.font='11px '+chartFont;
@@ -528,7 +507,7 @@ function mapView(p){
  if(R<=0)return;
  let lim=6;
  for(const record of [data,pinned])if(record)lim=Math.max(lim,boundsAt(record.rows).lim);
- setLabel('scale','Radius '+lim+' cm');
+ $('scale').textContent='Radius '+lim+' cm';
  const proj=r=>[x+r[2]*R/lim,y-r[1]*R/lim];
  for(let i=1;i<=3;i++){
   const radius=R*i/3;
@@ -538,9 +517,8 @@ function mapView(p){
  line(g,[[x-R,y],[x+R,y]],'#b1b1b1',1,[3,4]);
  line(g,[[x,y-R],[x,y+R]],'#b1b1b1',1,[3,4]);
  txt(g,'N',x,y-R-12,ink);txt(g,'S',x,y+R+12);txt(g,'E',x+R+12,y);txt(g,'W',x-R-12,y);
- const projection=[w,h,lim].join('/');
- if(pinned)trail(g,pinned,t,proj,compareColor,1.5,0,projection);
- if(p){trail(g,data,t,proj,trackColor,1.9,0,projection);dot(g,...proj(p),4,trackColor)}
+ if(pinned)trail(g,pinned,t,proj,compareColor,1.5);
+ if(p){trail(g,data,t,proj,trackColor,1.9);dot(g,...proj(p),4,trackColor)}
  line(g,[[x-4,y],[x+4,y]],ink,1.1);line(g,[[x,y-4],[x,y+4]],ink,1.1)
 }
 // Recordings append rows or replace the array. Share cached ranges across
@@ -641,13 +619,7 @@ function setLabel(id,text){
 }
 function number(id,v,unit){
  const el=$(id);
- const text=v+' ';
- if(el.childNodes.length===2&&el.firstChild.nodeType===3&&el.lastChild.textContent===unit){
-  if(el.firstChild.data!==text)el.firstChild.data=text
- }else{
-  const label=document.createElement('small');label.textContent=unit;
-  el.replaceChildren(text,label)
- }
+ if(el.textContent!==v+' '+unit)el.innerHTML=v+' <small>'+unit+'</small>'
 }
 function evaluateHover(p){
  const e=data.events,a=data.rows,done=e.auto!=null&&t>=e.auto,stop=done?e.auto:t;
@@ -681,26 +653,9 @@ function evaluateHover(p){
   ' samples · altitude change '+signed((last[3]-first[3])*100,1)+' cm.'
 }
 let chartAt=-Infinity;
-// Keep logging every sample. Paint approaching charts before they scroll into view.
-const distantPlots=new Set();
-if(window.IntersectionObserver){
- const observer=new IntersectionObserver(entries=>{
-  let entering=false;
-  for(const {target,isIntersecting} of entries){
-   if(!isIntersecting)distantPlots.add(target.id);
-   else if(distantPlots.delete(target.id))entering=true
-  }
-  if(entering&&live&&$('tracks').open&&!document.hidden){
-   chartAt=-Infinity;paintLatest()
-  }
- },{rootMargin:'100px 0px'});
- for(const {id} of series)observer.observe($(id))
-}
 function render(streaming=false){
  const a=data.rows, e=data.events, n=indexAt(a,t), p=a[n], D=duration(data), reached=k=>e[k]!=null&&t>=e[k];
  const review=hoverReview();
- // Read canvas dimensions before changing labels to avoid forced layout.
- scene(p,!!p&&reached('lift')&&!reached('touch')&&!reached('disarm'));mapView(p);
  $('flight-phase').hidden=!live&&!phaseHistory.length;
  const phaseContext=live?'Observed Flight Phase':'Last Observed Live Phase';
  if($('phase-context').textContent!==phaseContext)$('phase-context').textContent=phaseContext;
@@ -708,12 +663,10 @@ function render(streaming=false){
  setLabel('phase',phase);setLabel('nav',!p?'':reached('disarm')?'DISARMED':reached('auto')?'AUTO LAND':data.reference==='setpoint'?'OFFBOARD':'ARMED');
  const reference=data.reference==='setpoint'?'Relative to the takeoff target':'Relative to the pre-arm position';
  setLabel('reference',reference+' · up is positive');
- setLabel('north','N  '+(p?signed(p[1])+' cm':'—'));setLabel('east','E  '+(p?signed(p[2])+' cm':'—'));
- // Opening Flight Data invokes render() immediately, including the latest row.
- if(streaming===true&&!$('tracks').open)return;
  setLabel('distance-reference',reference+(data.reference==='setpoint'?' · airborne interval':''));
  number('alt',p?p[3].toFixed(3):'—','m');number('vel',p?signed(p[4],3):'—','m/s');
  number('dist',p?xy(p).toFixed(2):'—','cm');number('air',p?airTime(t).toFixed(3):'—','s');
+ $('north').textContent='N  '+(p?signed(p[1])+' cm':'—');$('east').textContent='E  '+(p?signed(p[2])+' cm':'—');
  $('saved').hidden=!pinned;setLabel('saved',pinned?'Reference · '+pinned.name:'');
  setLabel('pin',pinned?'Unpin Track':'Pin Track');$('pin').disabled=!pinned&&!p;
  $('save').disabled=!p;
@@ -721,17 +674,16 @@ function render(streaming=false){
  $('eval').hidden=!review;
  $('hover').hidden=!review;$('hover').disabled=e.auto==null;
  $('rate').disabled=live;$('scrub').max=D||1;$('scrub').value=t;
- setLabel('clock',t.toFixed(2));setLabel('duration',D.toFixed(2)+' s');
+ $('clock').textContent=t.toFixed(2);$('duration').textContent=D.toFixed(2)+' s';
  setLabel('play',live?(follow?'Pause View':'Follow Live'):(playing?'Pause':'Play'));
  $('replay').classList.toggle('on',!live);$('liveMode').classList.toggle('on',live);
+ scene(p,!!p&&reached('lift')&&!reached('touch')&&!reached('disarm'));mapView(p);
  if(!$('tracks').open)return;
  if(streaming===true&&performance.now()-chartAt<200)return;
  chartAt=performance.now();
  if(review)evaluateHover(p);
  const axisEnd=Math.max(D,live&&!reached('disarm')?20:1,duration(pinned||data));
- series.forEach((config,i)=>{
-  if(streaming!==true||!distantPlots.has(config.id))plot(config,i,axisEnd)
- })
+ series.forEach((config,i)=>plot(config,i,axisEnd))
 }
 function frame(now){
  if(!playing)return;

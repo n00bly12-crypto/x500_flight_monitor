@@ -8,6 +8,8 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 > **Use Stop X500 Live in the upper right before closing the dashboard.**
 > Closing the tab leaves the simulation running. For a normal shutdown, wait for landing and disarm, export any logs you want, press **Stop X500 Live** once and wait for **Stopped**. A new session can otherwise reconnect to an old world or find its ports occupied.
 
+[Camera performance since v0.5.0](#performance)
+
 ## Run live
 
 Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.
@@ -106,7 +108,11 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-In two 2 m hovers on main, each camera averaged 25 FPS. The longest camera gap fell from 151 ms in the tagged release to 65 ms. [See the measurements and test limits](DEVELOPMENT.md#v060).
+Since v0.5.0, both cameras went from **about 8 to 25 FPS each** (roughly 3.1×). The longest observed gap fell from **313 ms to 66.1 ms** in three comparison flights (79% shorter). A separate installation check reached **90 ms** (71% shorter). These short hovers on one PC illustrate how peaks vary between runs.
+
+![FPS per camera and longest gap from v0.5.0 through configuration K](docs/performance/progress.png)
+
+[Optimization history and 23 flights](DEVELOPMENT.md#camera-tests) · [Flight measurements (CSV)](docs/performance/trials.csv)
 
 At widths of 1100 CSS pixels and above, **Flight Script** sits to the right of the cameras and plots. **Camera Replay** and **Flight Data** expand across the bottom. Narrower windows stack the controls below the cameras.
 
