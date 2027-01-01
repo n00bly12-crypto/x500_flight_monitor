@@ -110,7 +110,7 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ### 30 FPS camera performance
 
-The latest code on `main` targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The original v0.6.0 tag still targets 20 FPS.
+X500 Live v0.6.0 targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The [original 20 FPS build](https://github.com/n00bly12-crypto/x500_live/tree/3307c72b9f72d9599884b9cd5a794716b4b7bf52) remains available by commit.
 
 In five comparisons at a 30 FPS target, inline JPEGs reduced the **mean flight peak from 86.44 to 57.30 ms (34%)**. Each flight peak is the longest browser image load interval on either camera. The highest per-run 95th percentile stayed at 36.5 ms. The main gain was fewer long interruptions.
 

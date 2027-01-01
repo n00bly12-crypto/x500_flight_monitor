@@ -146,6 +146,8 @@ The shutdown crash reproduced in a standalone Gazebo world. A debugger trace pla
 
 ## v0.6.0
 
+The current tag uses the [tested 30 FPS camera settings](#transport-30). The history below starts with the original 20 FPS build.
+
 ### Reducing browser requests
 
 1. At 8 FPS per camera, the dashboard showed about 24 position changes per second. We replaced the 40 ms telemetry polling loop with server-sent events. If updates stop for 900 ms, polling resumes from the last row and the browser retries streaming after five seconds.
@@ -175,7 +177,7 @@ We reduced the camera pairing deadline from 40 to 24 ms and tried 25 FPS. Import
 
 | Test | FPS per camera | 95th percentile gap | Longest camera gap |
 | --- | --- | --- | --- |
-| v0.6.0 | 19.8 / 19.8 | 58 / 58 ms | 151 / 149 ms |
+| v0.6.0 (20 FPS) | 19.8 / 19.8 | 58 / 58 ms | 151 / 149 ms |
 | 20 FPS | 20.0 | 58 ms | 90 ms |
 | 25 FPS | 24.9 / 25.0 | 47 / 47 ms | 99 / 102 ms |
 | 25 FPS + OpenBLAS × 1 | 25.0 / 25.0 | 47 / 46 ms | 63 / 65 ms |
@@ -202,7 +204,7 @@ Two simulated 2 m hovers on the updated build averaged 25 FPS per camera and 50 
 
 ### 30 FPS camera performance
 
-The latest code on `main` targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The original v0.6.0 tag still targets 20 FPS.
+X500 Live v0.6.0 targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The [original 20 FPS build](https://github.com/n00bly12-crypto/x500_live/tree/3307c72b9f72d9599884b9cd5a794716b4b7bf52) remains available by commit.
 
 ![30 FPS camera performance](docs/performance/30fps/history.png)
 
