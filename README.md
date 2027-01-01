@@ -108,6 +108,18 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
+### 30 FPS camera transport experiment
+
+In five comparisons at a 30 FPS target, inline JPEGs reduced the **mean flight peak from 86.44 to 57.30 ms (34%)**. Each flight peak is the longest browser image load interval on either camera. The highest per-run 95th percentile stayed at 36.5 ms. The main gain was fewer long interruptions.
+
+This benchmark used the local 30 FPS build. The code on this branch still targets 25 FPS.
+
+![Longest gap fell in all five flight pairs](docs\performance\30fps/comparison.png)
+
+[Optimization log and machine learning implications](DEVELOPMENT.md#transport-30) · [Test report (EN)](docs\performance\30fps/report.md) · [Per-camera timings (CSV)](docs\performance\30fps/timings.csv)
+
+### Earlier 25 FPS tests
+
 Since v0.5.0, both cameras went from **about 8 to 25 FPS each** (roughly 3.1×). The longest observed gap fell from **313 ms to 66.1 ms** in three comparison flights (79% shorter). A separate installation check reached **90 ms** (71% shorter). These short hovers on one PC illustrate how peaks vary between runs.
 
 ![FPS per camera and longest gap from v0.5.0 through configuration K](docs/performance/progress.png)

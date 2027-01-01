@@ -6,7 +6,7 @@ English · [한국어](DEVELOPMENT.ko.md)
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.0 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
 
-[Optimization history and 23 flights](#camera-tests) · [Flight measurements (CSV)](docs/performance/trials.csv)
+[30 FPS camera transport experiment](#transport-30) · [Optimization history and 23 flights](#camera-tests) · [Flight measurements (CSV)](docs/performance/trials.csv)
 
 ## 1. v0.1.0 · The hover exercise and blue dashboard
 
@@ -232,3 +232,34 @@ We compared nine configurations across **23 completed 2 m hovers**. A reconstruc
 **Method.** Both 480 × 270 cameras ran at a 25 FPS target in headless Chrome (1300 × 1430 CSS pixels, scale 1.25). After about 11 seconds of warmup we timed consecutive image loads from launch through disarm. Each dot is the longer of the two cameras’ maximum intervals. A gap measures browser image availability, distinct from camera-to-camera skew, display latency and Gazebo clock gaps. Two or three flights per configuration shared some simulator sessions. One attempt ended before arming when PX4 left Offboard and was excluded after Hold recovery.
 
 The browser received **22,541 of 22,541** logged position samples with zero stale checks. Simulation speed averaged 0.9997–1.0011× per flight. K accounted for 2,933 samples. After reorganizing the installation, a separate hover delivered 985/985 samples with a 48 ms 95th percentile and a single 90 ms gap on both feeds. This check is outside the [23-flight CSV](docs/performance/trials.csv). The CSV estimates missed intervals from timestamps. Image loads can cross the timing boundaries, so received frames minus loads is not a loss count.
+
+<a id="transport-30"></a>
+
+### 30 FPS camera transport experiment
+
+This benchmark used the local 30 FPS build. The code on this branch still targets 25 FPS.
+
+In five comparisons at a 30 FPS target, inline JPEGs reduced the **mean flight peak from 86.44 to 57.30 ms (34%)**. Each flight peak is the longest browser image load interval on either camera. The highest per-run 95th percentile stayed at 36.5 ms. The main gain was fewer long interruptions.
+
+![Longest gap fell in all five flight pairs](docs\performance\30fps/comparison.png)
+
+[Test report (EN)](docs\performance\30fps/report.md) · [Per-camera timings (CSV)](docs\performance\30fps/timings.csv)
+
+We raised the local camera target from 25 to 30 FPS and paced early frame pairs with up to 12 ms of extra wait. A later trail drawing change lost its advantage after a restart, so we restored the original dashboard before profiling. The following 14 simulated hovers used two 480 × 270 cameras and JPEG quality 84. All 13,696 logged positions reached the browser.
+
+| Initial test, two flights each | Mean FPS | Worst gap (ms) | Decision |
+|---|---:|---:|---|
+| Original 30 FPS setup | 29.935 | 118.3 | Reference |
+| Request two Gazebo anti-aliasing samples instead of four | 29.975 | 84.6 | Keep original image settings |
+| Encode JPEGs in separate workers | 30.000 | 82.7 | Remove workers |
+| Inline JPEGs in Chrome | 30.005 | 54.3 | Repeat after restart |
+
+In R2, writes around the 118.3 ms pause were at most 42 ms apart. That pointed us downstream of the server. For small JPEGs the browser used a data URL instead of repeatedly creating and revoking Blob URLs. The wire format stayed binary. The replay buffer needs roughly one third more space for the encoded data. Older browsers retain the Blob path.
+
+Across five flights per configuration, mean FPS was 29.966 versus 29.993. The worst gap fell from 118.3 to 76.5 ms. Intervals above 60 ms fell from 13 to 4 counting each view separately. The combined peak improved in every pair, although the front camera alone regressed once from 67.3 to 76.5 ms.
+
+#### What this means for machine learning
+
+- **Choose the right clock.** A 30 FPS camera produces a frame about every 33 ms. A 118 ms display pause spans about 3.5 frame periods. Gazebo frame timestamps in the reference callback trace remained at most 36 ms apart. Counting that pause as three missing training images would mislabel the data. Match images and PX4 poses by synchronized capture time and retain frame IDs.
+- **Measure the model's input path.** A detector reading Gazebo directly bypasses the browser change. No model ran here. To test a tracker, replay the same labeled sequences with recorded timing variation and measure capture-to-prediction age, missed detections and ID switches. Use actual elapsed capture time for motion estimates.
+- **Check generalization.** Adjacent hover frames are highly correlated. Split training and evaluation by flight and scene. Reserve unseen turns, landings and lighting conditions for evaluation. Repeat with inference active on the target Jetson before attributing any improvement to the perception system.
