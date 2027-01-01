@@ -240,6 +240,23 @@ Across five flights per configuration, mean FPS was 29.966 versus 29.993. The wo
 
 #### What this means for machine learning
 
+**Which learning method does X500 Live use?** The built-in camera pipeline and example flights use no trained model. We optimized the display by repeating the same 2 m hover under different configurations. Developers selected changes by comparing the longest image gap per flight while maintaining 30 FPS. Repeating a flight did not train a policy or update model weights.
+
+| Function | Algorithm in use |
+|---|---|
+| Front and downward camera synchronization | The [dashboard](x500_live.html) pairs frames with identical Gazebo capture timestamps. It sets a 20 ms timeout when only one view has arrived. |
+| 30 FPS frame pacing | The next target is 33.3 ms after the previous publication. Early pairs wait up to 12 additional milliseconds. Late pairs publish immediately. Actual timer delays depend on browser load. |
+| Hover control | The [example script](flight_hover.py) sends PX4 a position setpoint 2 m above the starting position. Fixed conditions govern the transition from takeoff to hover and landing. |
+
+**Potential learning methods and algorithms for future experiments**
+
+- **Supervised learning.** Label each time window by whether a gap exceeds 60 ms in the following second. Logistic regression could estimate that probability. Linear regression could instead predict the next window’s maximum gap in milliseconds. Use only features available at prediction time.
+- **Unsupervised learning.** With enough flight windows, standardize camera callback intervals, JPEG processing times and browser arrival intervals. K-means clustering could reveal recurring delay patterns. Clusters alone cannot establish the cause of a stall.
+- **Reinforcement learning.** A separate simulation experiment could let an agent choose how long to wait for frames and learn a policy from rewards that penalize both stutter and display latency. The current timing rules are fixed.
+- **Deep learning.** Training a CNN-based detector on landing markers with bounding boxes and class labels would combine deep learning with supervised learning. The former describes the model architecture and the latter describes how labels guide training. The benchmark used no generative image model.
+
+**Evaluation considerations**
+
 - **Choose the right clock.** A 30 FPS camera produces a frame about every 33 ms. A 118 ms display pause spans about 3.5 frame periods. Gazebo frame timestamps in the reference callback trace remained at most 36 ms apart. Counting that pause as three missing training images would mislabel the data. Match images and PX4 poses by synchronized capture time and retain frame IDs.
 - **Measure the model's input path.** A detector reading Gazebo directly bypasses the browser change. No model ran here. To test a tracker, replay the same labeled sequences with recorded timing variation and measure capture-to-prediction age, missed detections and ID switches. Use actual elapsed capture time for motion estimates.
 - **Check generalization.** Adjacent hover frames are highly correlated. Split training and evaluation by flight and scene. Reserve unseen turns, landings and lighting conditions for evaluation. Repeat with inference active on the target Jetson before attributing any improvement to the perception system.
