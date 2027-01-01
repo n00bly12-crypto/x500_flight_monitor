@@ -1115,6 +1115,7 @@ function visibleViews(){
   (!document.fullscreenElement||document.fullscreenElement===$(v+'Panel')))
 }
 function clearPending(){
+ clearTimeout(pairTimer);pairTimer=null;
  for(const v of views){clearTimeout(camera[v].timer);camera[v].pending=null}
 }
 document.addEventListener('visibilitychange',()=>{clearPending();if(!document.hidden)render()});
@@ -1168,16 +1169,38 @@ function publish(batch){
  }
  historyFrames.push(pair);
 }
+let pairTimer=null;
+function flushPair(){
+ if(pairTimer===null)return;
+ clearTimeout(pairTimer);
+ pairTimer=null;
+ if(camera.front.pending && camera.down.pending)publish(views);
+}
 function receiveFrame(v,blob,stamp){
  const visible=visibleViews();
  if(!visible.includes(v)||ending)return;
- const c=camera[v],other=v==='front'?'down':'front';
- const waiting=!!c.pending;
- c.pending={blob,stamp};
+ flushPair();
+ const c=camera[v],other=camera[v==='front'?'down':'front'];
+ const now=performance.now();
+ if(c.pending)publish([v]);
+ c.pending={blob,stamp,at:now};
  if(visible.length===1||!stamp)return publish([v]);
- if(camera[other].pending?.stamp===stamp)return publish(views);
- // A burst of unmatched frames must not keep extending the first deadline.
- if(!waiting)c.timer=setTimeout(()=>publish([v]),24)
+ if(other.pending?.stamp===stamp){
+  clearTimeout(other.timer);
+  // Pace early pairs only. Late pairs and the first pair display immediately.
+  const last=Math.max(c.at||0,other.at||0);
+  const delay=Math.min(12,last+1000/30-now);
+  if(delay<1)return publish(views);
+  pairTimer=setTimeout(flushPair,delay);
+  return
+ }
+ if(other.pending)publish([v==='front'?'down':'front']);
+ c.timer=setTimeout(()=>publish([v]),20)
+}
+// Use inline JPEGs on browsers with native Base64 support. Keep the Blob fallback.
+function transportFrame(bytes,stamp){
+ if(bytes.toBase64 && bytes.length<=65536)return 'data:image/jpeg;base64,'+bytes.toBase64()+'#'+stamp;
+ return new Blob([bytes],{type:'image/jpeg'})
 }
 async function readVideo(v,c){
  const controller=c.controller=new AbortController();
@@ -1210,7 +1233,7 @@ async function readVideo(v,c){
    if(latest){
     const h=new DataView(latest.buffer,latest.byteOffset,20);
     c.stamp=String(h.getBigUint64(4));
-    receiveFrame(v,new Blob([latest.subarray(20)],{type:'image/jpeg'}),String(h.getBigUint64(12)));
+    receiveFrame(v,transportFrame(latest.subarray(20),c.stamp),String(h.getBigUint64(12)));
     watch()
    }
   }

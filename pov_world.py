@@ -45,7 +45,7 @@ def prepare(folder, preview=False):
     for view, pose in [('front', '.19 0 .04 0 0 0'), ('down', '0 0 -.137 0 1.570796327 0')]:
         body.append(ET.fromstring(f"""<sensor name="x500_{view}" type="camera">
             <pose>{pose}</pose><topic>/x500_live/{view}</topic>
-            <always_on>false</always_on><update_rate>25</update_rate>
+            <always_on>false</always_on><update_rate>30</update_rate>
             <camera><horizontal_fov>{1.55 if view == "front" else 1.32}</horizontal_fov>
               <visibility_mask>32767</visibility_mask>
               <image><width>480</width><height>270</height><format>R8G8B8</format></image>

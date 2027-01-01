@@ -6,7 +6,7 @@ English · [한국어](DEVELOPMENT.ko.md)
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.0 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
 
-[30 FPS camera transport experiment](#transport-30) · [Optimization history and 23 flights](#camera-tests) · [Flight measurements (CSV)](docs/performance/trials.csv)
+[30 FPS camera performance](#transport-30) · [All 57 flights (CSV)](docs/performance/30fps/history.csv)
 
 ## 1. v0.1.0 · The hover exercise and blue dashboard
 
@@ -198,46 +198,26 @@ With **Flight Data** folded, a headless Chrome benchmark measured the median tim
 Two simulated 2 m hovers on the updated build averaged 25 FPS per camera and 50 displayed position changes per second. All 974 and 980 samples reached the browser. The longest camera intervals were 86 ms with Flight Data open and 96 ms with it folded. The previous dashboard reached 89 ms in the same session. The tests show lower redraw cost, with no demonstrated reduction in peak camera gaps. Flight logic and safety checks are unchanged.
 
 <a id="camera-tests"></a>
-
-### Camera performance since v0.5.0
-
-The original v0.5.0 GPU hovers provide the first dual-camera baseline. Earlier versions covered telemetry and recorded vision playback. They have no comparable live camera measurements. The v0.6.0 tag preserves the 20 FPS target. The later tests below track changes on `main`.
-
-![FPS per camera and longest gap from v0.5.0 through configuration K](docs/performance/progress.png)
-
-| Milestone | FPS per camera | Longest gap per flight (ms) | Reduction vs 313 ms¹ |
-|---|---:|---:|---:|
-| v0.5.0 · GPU rendering | ≈8 | 225, 313 | — |
-| v0.6.0 · continuous streams | 19.8 | 151, 149 | 52% |
-| Shared Gazebo scene connection | 20 | 90 | 71% |
-| Higher frame rate | 24.9–25 | 99, 102 | 67% |
-| OpenBLAS limited to one thread | 25 | 63, 65 | 79% |
-| K · selected configuration | 24.99–25 | 53.6, 58.4, 66.1 | 79% |
-| K · separate installation check | 25 | 90 | 71% |
-
-¹ Each percentage compares the largest gap in that row with the largest v0.5.0 gap. At 25 FPS the nominal interval is 40 ms, down from 125 ms at 8 FPS (68% shorter). The comparison spans different capture windows and builds. It describes observed performance on one PC.
-
-**What changed.** GPU rendering stabilized the simulation clock in v0.5.0. Server-sent telemetry and two continuous camera streams replaced routine polling in v0.6.0. Reusing the Gazebo connection reduced startup stalls while retaining a fresh scene check. Reducing the pairing deadline to 24 ms and limiting OpenBLAS threads helped sustain 25 FPS. The redraw experiment above saved browser work but failed to consistently shorten gaps.
-
-### Which changes held up?
-
-![Flight peaks for nine configurations. K averaged 59.4 ms.](docs/performance/trials.png)
-
-We compared nine configurations across **23 completed 2 m hovers**. A reconstructed the earlier OpenBLAS setup. B changed dashboard drawing, C grouped same-color field geometry into meshes, D woke only the camera readers waiting for that view, and F changed how late frames were paired. E combined all four changes. The chart identifies the remaining combinations.
-
-**We kept C and D (K)** and restored the earlier widescreen dashboard and pairing behavior. K had the lowest mean flight peak (59.4 ms) and the smallest worst gap (66.1 ms). Compared with E (67.1 and 96.4 ms), those figures fell by **11% and 31%**. E had a better pooled 99th percentile (46.7 vs 48.1 ms). K prioritized the longest interruptions. Flight logic and preflight checks stayed unchanged.
-
-**Why the 65 ms result varied.** A reached 100.1 and 75.6 ms on retest. In E1, the next downward frame arrived after about 36 ms but the image finished loading after 96 ms. Other delays began upstream. The data cannot isolate a single cause. E1 accounts for much of the difference between E and K.
-
-**Method.** Both 480 × 270 cameras ran at a 25 FPS target in headless Chrome (1300 × 1430 CSS pixels, scale 1.25). After about 11 seconds of warmup we timed consecutive image loads from launch through disarm. Each dot is the longer of the two cameras’ maximum intervals. A gap measures browser image availability, distinct from camera-to-camera skew, display latency and Gazebo clock gaps. Two or three flights per configuration shared some simulator sessions. One attempt ended before arming when PX4 left Offboard and was excluded after Hold recovery.
-
-The browser received **22,541 of 22,541** logged position samples with zero stale checks. Simulation speed averaged 0.9997–1.0011× per flight. K accounted for 2,933 samples. After reorganizing the installation, a separate hover delivered 985/985 samples with a 48 ms 95th percentile and a single 90 ms gap on both feeds. This check is outside the [23-flight CSV](docs/performance/trials.csv). The CSV estimates missed intervals from timestamps. Image loads can cross the timing boundaries, so received frames minus loads is not a loss count.
-
 <a id="transport-30"></a>
 
-### 30 FPS camera transport experiment
+### 30 FPS camera performance
 
-This benchmark used the local 30 FPS build. The code on this branch still targets 25 FPS.
+The latest code on `main` targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The original v0.6.0 tag still targets 20 FPS.
+
+![30 FPS camera performance](docs/performance/30fps/history.png)
+
+[All 57 flights (CSV)](docs/performance/30fps/history.csv)
+
+The chart starts with the earliest dual-camera measurements. The CSV covers four later series with individual flight records. Use the series number together with the run ID. Across 57 flights the browser recorded 55,881 position samples.
+
+| Series | Flights | What we learned |
+|---|---:|---|
+| 01 | 23 | At 25 FPS, grouping Gazebo meshes and notifying each camera independently gave the lowest mean peak across nine configurations (59.4 ms). |
+| 02 | 8 | Raising the target to 30 FPS and pacing early pairs reduced the two trial peaks to 65.4 and 68.5 ms. A separate installation check reached 82.7 ms. |
+| 03 | 12 | Trail drawing, repaint isolation and revised pairing did not establish a repeatable improvement. The trail variant reached 127.6 ms after restart and was reverted. |
+| 04 | 14 | We compared rendering settings, JPEG workers and inline delivery. Only inline delivery reduced the combined peak across all five comparisons. |
+
+The older milestone tests used different observation windows. Compare configurations within a series. The original [detailed counters for series 01](docs/performance/30fps/series-01.csv) include the clock and frame counts.
 
 In five comparisons at a 30 FPS target, inline JPEGs reduced the **mean flight peak from 86.44 to 57.30 ms (34%)**. Each flight peak is the longest browser image load interval on either camera. The highest per-run 95th percentile stayed at 36.5 ms. The main gain was fewer long interruptions.
 

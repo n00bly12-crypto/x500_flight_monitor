@@ -108,23 +108,15 @@ ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v
 
 ## 성능과 점검
 
-### 30 FPS 카메라 전송 실험
+### 30 FPS 카메라 성능
+
+최신 `main` 코드는 480 × 270 해상도에서 **카메라당 30 FPS**를 목표로 합니다. 인라인 JPEG 적용 후 두 카메라는 평균 29.99 FPS를 기록했습니다. 기존 v0.6.0 태그의 목표는 20 FPS입니다.
 
 목표 30 FPS에서 다섯 쌍의 비행을 비교했습니다. JPEG를 브라우저에 직접 전달하자 **비행별 최대 간격의 평균이 86.44 ms에서 57.30 ms로 34% 줄었습니다.** 비행마다 전방·하방 영상의 연속 로딩 완료 간격 중 가장 긴 값을 사용했습니다. 각 시험의 95백분위 중 가장 큰 값은 36.5 ms로 같았고, 긴 끊김이 줄었습니다.
 
-이번 측정은 로컬 30 FPS 시험판에서 진행했습니다. 이 브랜치의 실행 코드는 여전히 25 FPS를 목표로 합니다.
+![30 FPS 카메라 성능](docs/performance/30fps/history.ko.png)
 
-![다섯 쌍의 비행 모두에서 최대 영상 간격 감소](docs\performance\30fps/comparison.png)
-
-[최적화 기록과 머신러닝 관점의 해석](DEVELOPMENT.ko.md#transport-30) · [시험 보고서 (EN)](docs\performance\30fps/report.md) · [카메라별 측정값 (CSV)](docs\performance\30fps/timings.csv)
-
-### 이전 25 FPS 시험
-
-v0.5.0에서 카메라당 약 8 FPS였던 전방·하방 영상이 당시 **각 25 FPS**로 약 3.1배 빨라졌습니다. 최대 영상 간격은 **313 ms에서 비교 비행 3회 기준 66.1 ms**로 79% 줄었습니다. 별도 설치 점검에서는 **90 ms**로 71% 줄었습니다. 같은 PC에서 짧게 호버링해도 최댓값은 비행마다 달랐습니다.
-
-![v0.5.0부터 최종 구성 K까지 카메라당 FPS와 최대 영상 간격](docs/performance/progress.ko.png)
-
-[최적화 과정과 비교 비행 23회](DEVELOPMENT.ko.md#camera-tests) · [비행별 측정값 (CSV)](docs/performance/trials.csv)
+[전체 비행 57회 (CSV)](docs/performance/30fps/history.csv) · [최적화 기록과 머신러닝 관점의 해석](DEVELOPMENT.ko.md#transport-30) · [시험 보고서 (EN)](docs\performance\30fps/report.md) · [카메라별 측정값 (CSV)](docs\performance\30fps/timings.csv)
 
 브라우저 너비가 1100 CSS 픽셀 이상이면 **Flight Script**가 카메라와 경로 화면 오른쪽에 표시됩니다. **Camera Replay**와 **Flight Data**는 아래에서 전체 너비로 펼쳐집니다. 창이 좁으면 실행 패널이 카메라 아래로 이동합니다.
 

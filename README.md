@@ -108,23 +108,15 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-### 30 FPS camera transport experiment
+### 30 FPS camera performance
+
+The latest code on `main` targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The original v0.6.0 tag still targets 20 FPS.
 
 In five comparisons at a 30 FPS target, inline JPEGs reduced the **mean flight peak from 86.44 to 57.30 ms (34%)**. Each flight peak is the longest browser image load interval on either camera. The highest per-run 95th percentile stayed at 36.5 ms. The main gain was fewer long interruptions.
 
-This benchmark used the local 30 FPS build. The code on this branch still targets 25 FPS.
+![30 FPS camera performance](docs/performance/30fps/history.png)
 
-![Longest gap fell in all five flight pairs](docs\performance\30fps/comparison.png)
-
-[Optimization log and machine learning implications](DEVELOPMENT.md#transport-30) · [Test report (EN)](docs\performance\30fps/report.md) · [Per-camera timings (CSV)](docs\performance\30fps/timings.csv)
-
-### Earlier 25 FPS tests
-
-Since v0.5.0, both cameras went from **about 8 to 25 FPS each** (roughly 3.1×). The longest observed gap fell from **313 ms to 66.1 ms** in three comparison flights (79% shorter). A separate installation check reached **90 ms** (71% shorter). These short hovers on one PC illustrate how peaks vary between runs.
-
-![FPS per camera and longest gap from v0.5.0 through configuration K](docs/performance/progress.png)
-
-[Optimization history and 23 flights](DEVELOPMENT.md#camera-tests) · [Flight measurements (CSV)](docs/performance/trials.csv)
+[All 57 flights (CSV)](docs/performance/30fps/history.csv) · [Optimization log and machine learning implications](DEVELOPMENT.md#transport-30) · [Test report (EN)](docs\performance\30fps/report.md) · [Per-camera timings (CSV)](docs\performance\30fps/timings.csv)
 
 At widths of 1100 CSS pixels and above, **Flight Script** sits to the right of the cameras and plots. **Camera Replay** and **Flight Data** expand across the bottom. Narrower windows stack the controls below the cameras.
 
