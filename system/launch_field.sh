@@ -9,7 +9,7 @@ if [[ ! -f build/px4_sitl_default/rootfs/gz_env.sh || ! -x build/px4_sitl_defaul
 fi
 source build/px4_sitl_default/rootfs/gz_env.sh
 field=$(mktemp -d)
-python3 "$here/pov_world.py" "$field"
+python3 -B "$here/pov_world.py" "$field"
 export GZ_SIM_RESOURCE_PATH="$field:$GZ_SIM_RESOURCE_PATH"
 # WSLg can unload D3D12 before OGRE's thread-local destructors run.
 # Keep the system library resident only in Gazebo, including the optional GUI.

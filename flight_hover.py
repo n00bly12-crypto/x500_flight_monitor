@@ -27,7 +27,7 @@ def require(ok, reason):
 
 def check_simulator():
     require(COMMANDER.is_file(), f"Check the SITL executable at {COMMANDER}.")
-    from sitl_guard import check_x500
+    from system.sitl_guard import check_x500
     check_x500()
     print("Gazebo model = x500_0")
 

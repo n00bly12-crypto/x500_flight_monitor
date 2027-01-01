@@ -7,16 +7,17 @@ if not "%X500_EXIT%"=="0" if not "%X500_EXIT%"=="143" pause
 exit /b %X500_EXIT%
 :x500-powershell
 $ErrorActionPreference='Stop'
-$bundle=Split-Path -Parent $env:X500_LAUNCHER
+$root=Split-Path -Parent $env:X500_LAUNCHER
+$bundle=Join-Path $root 'system'
 $distro='Ubuntu-22.04'
 $view='live'
-Write-Host 'X500 Live v0.6.0'
+Write-Host 'X500 Live v0.7.0'
 $source=Join-Path $bundle 'x500_live.html'
 $sample=Join-Path $bundle 'x500_live.py'
 $supervisor=Join-Path $bundle 'x500_live.sh'
-foreach($file in $source,$sample,$supervisor){
+foreach($file in $source,$sample,$supervisor,(Join-Path $bundle 'sitl_guard.py')){
     if(-not (Test-Path -LiteralPath $file -PathType Leaf)){
-        throw "Missing $([IO.Path]::GetFileName($file)). Extract the files together before running this CMD."
+        throw "Missing $([IO.Path]::GetFileName($file)). Restore the original X500 Live folder structure."
     }
 }
 $html=[IO.File]::ReadAllText($source)
@@ -26,8 +27,8 @@ if($LASTEXITCODE -ne 0 -or -not $folder){throw 'WSL could not open this folder.'
 $ros='source /opt/ros/humble/setup.bash && source ~/px4_ros2_ws/install/setup.bash'
 & wsl.exe -d $distro --cd $bundle --exec bash -c ($ros+" && python3 -c 'import rclpy, px4_msgs.msg'")
 if($LASTEXITCODE -ne 0){throw 'Ubuntu 22.04, ROS 2 Humble or the PX4 ROS workspace is not ready.'}
-    & wsl.exe -d $distro --exec python3 -c 'import cv2, gz.transport13, gz.msgs10.image_pb2'
-    if($LASTEXITCODE -ne 0){throw 'Camera packages unavailable. Check the OpenCV and Gazebo Python packages in Ubuntu.'}
+    & wsl.exe -d $distro --exec python3 -c 'import cv2, gz.transport13, gz.msgs10.image_pb2, gz.msgs10.pose_v_pb2; from cv2.aruco import ArucoDetector, generateImageMarker'
+    if($LASTEXITCODE -ne 0){throw 'Camera packages unavailable. Check OpenCV with ArUco support and Gazebo Python packages in Ubuntu.'}
 Write-Host '[ROS 2] Humble and the PX4 message workspace are ready.'
 
 $matchesHtml={

@@ -2,7 +2,9 @@
 
 English · [한국어](DEVELOPMENT.ko.md)
 
-[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.0) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0) · [v0.6.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.6.0)
+[v0.1.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.1.0) · [v0.2.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.2.0) · [v0.3.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.3.0) · [v0.4.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.4.0) · [v0.5.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.5.0) · [v0.6.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.6.0) · [v0.7.0](https://github.com/n00bly12-crypto/x500_live/tree/v0.7.0)
+
+[v0.7.0 — Live ArUco recognition](#aruco-07)
 
 X500 Flight Monitor began as a way to check a PX4 X500 hover and grew into a live dashboard for running and reviewing different Python flight scripts. This history combines the original `X500_Live_Final.zip`, the saved project discussion, a reconstructed v0.2.0 build, and the published v0.3.0 source. The original ZIP and intermediate requests establish the order below. The five milestones use the current numbering. The original commits retain their historical labels.
 
@@ -246,7 +248,7 @@ Across five flights per configuration, mean FPS was 29.966 versus 29.993. The wo
 
 | Function | Algorithm in use |
 |---|---|
-| Front and downward camera synchronization | The [dashboard](x500_live.html) pairs frames with identical Gazebo capture timestamps. It sets a 20 ms timeout when only one view has arrived. |
+| Front and downward camera synchronization | The [dashboard](system/x500_live.html) pairs frames with identical Gazebo capture timestamps. It sets a 20 ms timeout when only one view has arrived. |
 | 30 FPS frame pacing | The next target is 33.3 ms after the previous publication. Early pairs wait up to 12 additional milliseconds. Late pairs publish immediately. Actual timer delays depend on browser load. |
 | Hover control | The [example script](flight_hover.py) sends PX4 a position setpoint 2 m above the starting position. Fixed conditions govern the transition from takeoff to hover and landing. |
 
@@ -262,3 +264,27 @@ Across five flights per configuration, mean FPS was 29.966 versus 29.993. The wo
 - **Choose the right clock.** A 30 FPS camera produces a frame about every 33 ms. A 118 ms display pause spans about 3.5 frame periods. Gazebo frame timestamps in the reference callback trace remained at most 36 ms apart. Counting that pause as three missing training images would mislabel the data. Match images and PX4 poses by synchronized capture time and retain frame IDs.
 - **Measure the model's input path.** A detector reading Gazebo directly bypasses the browser change. No model ran here. To test a tracker, replay the same labeled sequences with recorded timing variation and measure capture-to-prediction age, missed detections and ID switches. Use actual elapsed capture time for motion estimates.
 - **Check generalization.** Adjacent hover frames are highly correlated. Split training and evaluation by flight and scene. Reserve unseen turns, landings and lighting conditions for evaluation. Repeat with inference active on the target Jetson before attributing any improvement to the perception system.
+
+<a id="aruco-07"></a>
+
+## v0.7.0 — Live ArUco recognition
+
+### Cameras and practice field
+
+The [observer](system/survey.py) reads DICT_4X4_50 markers from both Gazebo feeds before JPEG encoding. It draws the outline, ID and pixel center. Raw JPEGs remain available to independent observers. Camera Replay retains the overlays while the survey stays live.
+
+The [plain field](docs/ArUco_field.svg) has a 4 m grid, four floor markers and a separate upright target. Three consecutive sightings on one camera confirm an ID. Repeat visits count once. Downward images provide line offset, heading and crossing cues. Mapping uses Gazebo pose and camera geometry. These observations do not steer the vehicle.
+
+### Dashboard and logs
+
+- The selected filename sits beside Flight Script. Start SITL Flight and Preflight Check share a row. The current phase sits above the survey, with Phase Log closed until requested.
+- The compact survey combines the top view, ID count and camera readings. Expand reveals the coordinates. Green labels identify confirmed waypoints and amber shows the live track. Execution Output uses 12 px type. All disclosure headings share typography and arrows.
+- Detection history stores the latest 250 sightings, locations and losses. Export JSON before the next arming to keep simulation timestamps and estimated east and north coordinates in metres.
+
+### Routes and verification
+
+The square takes 10 seconds per 4 m side with two-second intermediate stops. The 33-second circle has a 2.83 m radius and a center 2 m north and 2 m east of launch. Both target IDs 1, 3, 2, 4, 1 in sequence. Flight scripts remain at the root and the [shared guard](system/sitl_guard.py) moved into system.
+
+We repositioned the Gazebo preview model over the four intersections, confirmed all four IDs and saw front ID 7. Returning to ID 1 kept the count at four. The screenshot shows this camera test without PX4 telemetry. End-to-end automated flight and a new FPS benchmark remain unverified.
+
+![Gazebo ArUco preview](docs/screenshots/aruco-v070.png)

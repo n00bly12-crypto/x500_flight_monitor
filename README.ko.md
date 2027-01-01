@@ -1,4 +1,4 @@
-# X500 Live v0.6.0
+# X500 Live v0.7.0
 
 [English](README.md) · 한국어
 
@@ -9,6 +9,12 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 > 브라우저만 닫으면 시뮬레이터는 계속 실행됩니다. 정상 종료 시 착륙과 시동 해제를 확인하고 필요한 로그를 저장한 뒤 **Stop X500 Live**를 한 번 누르세요. **Stopped**가 표시된 후 탭을 닫으세요. 종료하지 않으면 다음 실행 시 이전 월드에 연결되거나 포트 충돌이 발생할 수 있습니다.
 
 [v0.5.0 이후 카메라 성능 변화](#성능과-점검)
+
+## 두 카메라로 ArUco 탐색하기
+
+**Stacked**를 선택하면 전방과 하방 영상을 동시에 분석합니다. **ArUco survey**에서 바닥 ID 1~4를 확인하세요. 전방 확인용 ID 7은 집계에서 제외됩니다. **Expand**를 누르면 [전체 배치도](docs/ArUco_field.svg)와 좌표를 볼 수 있습니다.
+
+[사각 비행](flight_square.py)과 [원형 비행](flight_circle.py)은 2 m 고도에서 같은 네 지점을 지납니다. 마커 검출은 관찰용이며 비행은 PX4 위치 제어를 사용합니다. [v0.7.0 개발 기록](DEVELOPMENT.ko.md#aruco-07)에서 시험 범위와 화면 변경 사항을 확인하세요.
 
 ## 실시간 모니터 실행
 
@@ -52,22 +58,22 @@ flowchart LR
 | ROS 2 Humble과 `rclpy` | ROS 2는 이름이 붙은 통신 채널인 토픽을 통해 프로그램 간 메시지를 전달합니다. Python 라이브러리로 비행 스크립트는 목표값을 발행하고 모니터는 기체 상태를 구독합니다. | 실행 시 `/opt/ros/humble/setup.bash`를 불러옵니다. |
 | `px4_msgs` | 위치, 착륙 상태, 목표값 등 PX4와 Python이 주고받는 메시지의 필드와 자료형을 정의합니다. | PX4와 호환되는 메시지를 `~/px4_ros2_ws`에서 빌드하세요. 이곳의 `install/setup.bash`를 불러옵니다. 모니터는 `vehicle_status_v4`와 `vehicle_local_position_v1` 토픽을 사용합니다. |
 | Micro XRCE-DDS Agent | PX4 내부의 DDS 클라이언트와 ROS 2를 연결해 비행 명령과 기체 상태를 양방향으로 전달합니다. | Ubuntu의 PATH에서 `MicroXRCEAgent`를 실행할 수 있어야 합니다. UDP 8888이 비어 있으면 자동으로 시작합니다. 이미 사용 중이면 어떤 프로세스가 점유했는지 확인하세요. |
-| PX4 SITL | SITL은 비행 제어 소프트웨어를 컴퓨터에서 실행하는 방식입니다. PX4는 비행 가능 상태를 점검하고 기체의 위치를 추정하며 목표값을 모터 명령으로 변환합니다. | `~/PX4-Autopilot`과 SITL 빌드 도구가 필요합니다. 실행 파일이나 Gazebo 설정이 없으면 [시뮬레이터 실행 스크립트](launch_field.sh)가 `make px4_sitl`을 실행합니다. 비행 스크립트는 로컬 `px4-commander`도 사용합니다. |
-| Gazebo Harmonic | X500의 움직임, 센서, 시뮬레이션 시간과 두 카메라 영상을 계산합니다. 별도의 3D 창을 띄우지 않고 서버만 실행합니다. | `gz sim`, OGRE 렌더러, PX4의 X500 모델과 월드 파일이 필요합니다. [pov_world.py](pov_world.py)가 카메라를 포함한 임시 월드를 구성합니다. |
-| Python 3와 영상 라이브러리 | [pov.py](pov.py)가 Gazebo Transport로 영상을 받고 NumPy로 픽셀을 읽어 OpenCV로 JPEG를 만듭니다. | Ubuntu의 `python3`에서 `gz.transport13`, `gz.msgs10.image_pb2`, `numpy`, `cv2`를 불러올 수 있어야 합니다. 나중에 Flight를 선택해도 시작 시 카메라 패키지를 점검합니다. |
+| PX4 SITL | SITL은 비행 제어 소프트웨어를 컴퓨터에서 실행하는 방식입니다. PX4는 비행 가능 상태를 점검하고 기체의 위치를 추정하며 목표값을 모터 명령으로 변환합니다. | `~/PX4-Autopilot`과 SITL 빌드 도구가 필요합니다. 실행 파일이나 Gazebo 설정이 없으면 [시뮬레이터 실행 스크립트](system/launch_field.sh)가 `make px4_sitl`을 실행합니다. 비행 스크립트는 로컬 `px4-commander`도 사용합니다. |
+| Gazebo Harmonic | X500의 움직임, 센서, 시뮬레이션 시간과 두 카메라 영상을 계산합니다. 별도의 3D 창을 띄우지 않고 서버만 실행합니다. | `gz sim`, OGRE 렌더러, PX4의 X500 모델과 월드 파일이 필요합니다. [pov_world.py](system/pov_world.py)가 카메라를 포함한 임시 월드를 구성합니다. |
+| Python 3와 영상 라이브러리 | [pov.py](system/pov.py)가 Gazebo Transport로 영상을 받고 NumPy로 픽셀을 읽어 OpenCV로 JPEG를 만듭니다. | Ubuntu의 `python3`에서 `gz.transport13`, `gz.msgs10.image_pb2`, `numpy`, `cv2`를 불러올 수 있어야 합니다. 나중에 Flight를 선택해도 시작 시 카메라 패키지를 점검합니다. |
 | QGroundControl | PX4의 비행 전 점검 메시지를 보여 주고 MAVLink로 지상국 연결을 유지합니다. 기본 제공 스크립트는 지상국 연결 끊김 여부를 확인합니다. | SITL에 연결하거나 자동 실행을 위해 `~/QGroundControl-x86_64.AppImage`에 실행 권한이 있는 파일을 두세요. |
 | WSLg와 그래픽 드라이버 | WSLg는 Linux 그래픽 앱을 표시하고 Gazebo가 Windows GPU를 사용할 수 있게 합니다. CPU로 영상을 그리면 시뮬레이션 시간이 느려질 수 있습니다. | 카메라 두 대를 사용할 때는 GPU 가속을 권장합니다. 렌더러 확인 방법은 [성능과 점검](#성능과-점검)을 참고하세요. |
-| 브라우저와 로컬 서버 | [x500_live.py](x500_live.py)가 대시보드를 제공하고 선택한 스크립트를 실행하며 비행 정보와 영상을 전달합니다. | 실행 도구가 여는 주소를 사용하세요. 기본 주소는 `http://127.0.0.1:8765/#live`이며 8765~8774 포트를 확인합니다. HTML 파일을 직접 열면 오프라인 모드로 시작합니다. |
+| 브라우저와 로컬 서버 | [x500_live.py](system/x500_live.py)가 대시보드를 제공하고 선택한 스크립트를 실행하며 비행 정보와 영상을 전달합니다. | 실행 도구가 여는 주소를 사용하세요. 기본 주소는 `http://127.0.0.1:8765/#live`이며 8765~8774 포트를 확인합니다. HTML 파일을 직접 열면 오프라인 모드로 시작합니다. |
 
 ### 실행 환경 점검
 
 확인한 환경은 PX4 **v1.18.0**, Gazebo Sim **8.16.0**(Harmonic), Python **3.10.12**, OpenCV **5.0.0**, NumPy **2.2.6**입니다. 이 값은 시험에 사용한 버전이며 최소 요구 버전은 아닙니다. PX4와 ROS 2 메시지 정의는 서로 호환돼야 합니다.
 
-저장소 폴더에서 **PowerShell**을 열고 배포판 이름과 PX4 소스 및 빌드 버전을 확인하세요. [check_version.cmd](check_version.cmd)는 Ubuntu, ROS 2, PX4 정보를 표시합니다. 카메라를 시험하거나 비행을 시작하지 않습니다.
+저장소 폴더에서 **PowerShell**을 열고 배포판 이름과 PX4 소스 및 빌드 버전을 확인하세요. [check_version.cmd](system/check_version.cmd)는 Ubuntu, ROS 2, PX4 정보를 표시합니다. 카메라를 시험하거나 비행을 시작하지 않습니다.
 
 ```powershell
 wsl -l -v
-.\check_version.cmd --no-pause Ubuntu-22.04
+.\system\check_version.cmd --no-pause Ubuntu-22.04
 wsl -d Ubuntu-22.04
 ```
 
@@ -79,7 +85,7 @@ source ~/px4_ros2_ws/install/setup.bash
 command -v gz MicroXRCEAgent make flock ss pgrep
 gz sim --versions
 ros2 pkg prefix px4_msgs
-python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy; print('Imports OK')"
+python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy, gz.msgs10.pose_v_pb2; from cv2.aruco import ArucoDetector, generateImageMarker; print('Imports OK')"
 ```
 
 영상만 보이고 비행 데이터가 없다면 **X500 Live를 실행한 상태에서** 에이전트를 확인하고 위에서 설정을 불러온 Ubuntu 셸에서 아래 명령을 실행하세요.
@@ -108,7 +114,7 @@ ros2 topic list | grep -E '^/fmu/out/(vehicle_status_v4|vehicle_local_position_v
 
 ## 성능과 점검
 
-### 30 FPS 카메라 성능
+### v0.6.0 — 30 FPS 카메라 성능
 
 X500 Live v0.6.0은 480 × 270 해상도에서 **카메라당 30 FPS**를 목표로 합니다. 인라인 JPEG 적용 후 두 카메라는 평균 29.99 FPS를 기록했습니다. [초기 20 FPS 버전](https://github.com/n00bly12-crypto/x500_live/tree/3307c72b9f72d9599884b9cd5a794716b4b7bf52)은 이전 커밋에서 확인할 수 있습니다.
 
@@ -124,7 +130,7 @@ X500 Live v0.6.0은 480 × 270 해상도에서 **카메라당 30 FPS**를 목표
 
 ## 샘플 비행 재생
 
-1. [x500_live.html](x500_live.html)과 [합성 2 m 호버링 로그](docs/examples/synthetic-2m-hover.json)를 내려받습니다. GitHub 파일 화면에서 각각 **Download raw file**을 누릅니다.
+1. [x500_live.html](system/x500_live.html)과 [합성 2 m 호버링 로그](docs/examples/synthetic-2m-hover.json)를 내려받습니다. GitHub 파일 화면에서 각각 **Download raw file**을 누릅니다.
 2. 브라우저에서 HTML을 열고 **Open Log**(로그 열기)를 눌러 JSON 파일을 선택합니다.
 3. **2 m Hover Check**(2 m 호버링 판정)를 켜고 타임라인에서 상승, 호버링, 착륙 구간을 확인합니다.
 
@@ -152,7 +158,7 @@ PX4의 **Offboard 모드**에서는 선택한 ROS 2 비행 스크립트가 목�
 
 미션 상태 머신은 선택한 비행 스크립트가 실행합니다. 기본 호버링 스크립트는 X500이 지상에 있고 시동 해제 상태이며 Hold 모드에서 비행 준비가 됐는지 확인합니다. 이후 Offboard 진입, 시동, 상승 순서로 진행합니다. 공중에서 호버링 기준을 연속 5초 동안 충족하면 착륙을 요청합니다. 착륙과 시동 해제를 확인한 뒤 Hold 모드로 복귀합니다. 다른 스크립트를 선택하면 미션 순서가 바뀌며, 대시보드는 PX4의 텔레메트리와 기체 움직임을 계속 관측합니다.
 
-구현은 [호버링 스크립트](flight_hover.py), [텔레메트리 브리지](x500_live.py), [대시보드](x500_live.html)에서 확인할 수 있습니다.
+구현은 [호버링 스크립트](flight_hover.py), [텔레메트리 브리지](system/x500_live.py), [대시보드](system/x500_live.html)에서 확인할 수 있습니다.
 
 ## 문제 해결
 
@@ -167,9 +173,9 @@ PX4의 **Offboard 모드**에서는 선택한 ROS 2 비행 스크립트가 목�
 | 경로 | 역할 |
 | --- | --- |
 | [start_x500_live.cmd](start_x500_live.cmd) | Windows에서 실시간 모니터 시작 |
-| [x500_live.sh](x500_live.sh) | WSL에서 DDS 에이전트와 Python 브리지 관리 |
-| [x500_live.py](x500_live.py) | ROS 2 텔레메트리 전달과 로컬 비행 스크립트 실행 |
-| [x500_live.html](x500_live.html) | 실시간 대시보드와 JSON 로그 재생 |
+| [x500_live.sh](system/x500_live.sh) | WSL에서 DDS 에이전트와 Python 브리지 관리 |
+| [x500_live.py](system/x500_live.py) | ROS 2 텔레메트리 전달과 로컬 비행 스크립트 실행 |
+| [x500_live.html](system/x500_live.html) | 실시간 대시보드와 JSON 로그 재생 |
 | [flight_hover.py](flight_hover.py) | 사전 점검, 2 m 호버링, 착륙 확인을 포함한 SITL 실습 |
 
 현재 버전의 개발 과정과 검증 내역은 [개발 기록](DEVELOPMENT.ko.md)을 참고하세요.

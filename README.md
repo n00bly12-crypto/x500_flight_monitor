@@ -1,4 +1,4 @@
-# X500 Live v0.6.0
+# X500 Live v0.7.0
 
 English · [한국어](README.ko.md)
 
@@ -9,6 +9,12 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 > Closing the tab leaves the simulation running. For a normal shutdown, wait for landing and disarm, export any logs you want, press **Stop X500 Live** once and wait for **Stopped**. A new session can otherwise reconnect to an old world or find its ports occupied.
 
 [Camera performance since v0.5.0](#performance)
+
+## Survey ArUco markers
+
+Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. Upright ID 7 checks the front camera separately. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
+
+The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 2 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
 
 ## Run live
 
@@ -52,22 +58,22 @@ flowchart LR
 | ROS 2 Humble and `rclpy` | ROS 2 lets programs exchange messages on named topics. Its Python library lets the mission publish targets and the monitor subscribe to vehicle state. | The supervisor loads `/opt/ros/humble/setup.bash`. |
 | `px4_msgs` | Defines the fields and types shared by PX4 and Python, including position, landing state and setpoints. | Build matching messages in `~/px4_ros2_ws`. The launcher sources `install/setup.bash` there. This monitor expects `vehicle_status_v4` and `vehicle_local_position_v1`. |
 | Micro XRCE-DDS Agent | Connects PX4's internal DDS client to ROS 2 so commands and telemetry can cross between them. | Put `MicroXRCEAgent` on Ubuntu's PATH. The supervisor starts it on UDP 8888 when free. Check any existing listener before starting another agent. |
-| PX4 SITL | Software-in-the-loop runs the autopilot on the computer. PX4 checks readiness, estimates position and converts targets into motor commands. | Use `~/PX4-Autopilot` with SITL build dependencies. [The field launcher](launch_field.sh) runs `make px4_sitl` if the binary or Gazebo setup is missing. The scripts also use the local `px4-commander` executable. |
-| Gazebo Harmonic | Simulates X500 motion, sensors, world time and both cameras. The server runs without a separate 3D window. | Install `gz sim`, the OGRE renderer and PX4's X500 model and world resources. [pov_world.py](pov_world.py) builds a temporary camera world. |
-| Python 3 and image libraries | [pov.py](pov.py) uses Gazebo Transport to receive images, NumPy to read pixels and OpenCV to encode JPEGs. | Ubuntu's `python3` must import `gz.transport13`, `gz.msgs10.image_pb2`, `numpy` and `cv2`. The launcher checks camera packages even if you later select Flight. |
+| PX4 SITL | Software-in-the-loop runs the autopilot on the computer. PX4 checks readiness, estimates position and converts targets into motor commands. | Use `~/PX4-Autopilot` with SITL build dependencies. [The field launcher](system/launch_field.sh) runs `make px4_sitl` if the binary or Gazebo setup is missing. The scripts also use the local `px4-commander` executable. |
+| Gazebo Harmonic | Simulates X500 motion, sensors, world time and both cameras. The server runs without a separate 3D window. | Install `gz sim`, the OGRE renderer and PX4's X500 model and world resources. [pov_world.py](system/pov_world.py) builds a temporary camera world. |
+| Python 3 and image libraries | [pov.py](system/pov.py) uses Gazebo Transport to receive images, NumPy to read pixels and OpenCV to encode JPEGs. | Ubuntu's `python3` must import `gz.transport13`, `gz.msgs10.image_pb2`, `numpy` and `cv2`. The launcher checks camera packages even if you later select Flight. |
 | QGroundControl | Shows PX4 preflight messages and maintains the ground-station connection over MAVLink. The bundled missions check for a lost connection. | Connect it to SITL or place the executable at `~/QGroundControl-x86_64.AppImage` for automatic startup. |
 | WSLg and graphics driver | WSLg displays Linux GUI applications and can give Gazebo access to the Windows GPU. CPU rendering can slow the simulation clock. | Prefer GPU acceleration for two cameras. See [Performance](#performance) for the renderer check. |
-| Browser and local server | [x500_live.py](x500_live.py) serves the dashboard, runs selected scripts and supplies telemetry and frames. | Open the launcher's local URL, normally `http://127.0.0.1:8765/#live`. It checks ports 8765–8774. Opening the HTML file directly starts offline mode. |
+| Browser and local server | [x500_live.py](system/x500_live.py) serves the dashboard, runs selected scripts and supplies telemetry and frames. | Open the launcher's local URL, normally `http://127.0.0.1:8765/#live`. It checks ports 8765–8774. Opening the HTML file directly starts offline mode. |
 
 ### Check your environment
 
 The reference installation used PX4 **v1.18.0**, Gazebo Sim **8.16.0** (Harmonic), Python **3.10.12**, OpenCV **5.0.0** and NumPy **2.2.6**. These are tested versions, not minimum versions. Keep PX4 and the ROS 2 message definitions compatible.
 
-From the checkout in **PowerShell**, check the distribution name and compare the PX4 source and build versions. [check_version.cmd](check_version.cmd) reports Ubuntu, ROS 2 and PX4. It does not test the camera or start a flight.
+From the checkout in **PowerShell**, check the distribution name and compare the PX4 source and build versions. [check_version.cmd](system/check_version.cmd) reports Ubuntu, ROS 2 and PX4. It does not test the camera or start a flight.
 
 ```powershell
 wsl -l -v
-.\check_version.cmd --no-pause Ubuntu-22.04
+.\system\check_version.cmd --no-pause Ubuntu-22.04
 wsl -d Ubuntu-22.04
 ```
 
@@ -79,7 +85,7 @@ source ~/px4_ros2_ws/install/setup.bash
 command -v gz MicroXRCEAgent make flock ss pgrep
 gz sim --versions
 ros2 pkg prefix px4_msgs
-python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy; print('Imports OK')"
+python3 -c "import rclpy, px4_msgs.msg, gz.transport13, gz.msgs10.image_pb2, cv2, numpy, gz.msgs10.pose_v_pb2; from cv2.aruco import ArucoDetector, generateImageMarker; print('Imports OK')"
 ```
 
 If video works but telemetry is missing, check the agent and the following topics **while X500 Live is running** in the same sourced Ubuntu shell.
@@ -108,7 +114,7 @@ When landed and disarmed, the launcher can request Hold from Offboard or Land be
 
 ## Performance
 
-### 30 FPS camera performance
+### v0.6.0 — 30 FPS camera performance
 
 X500 Live v0.6.0 targets **30 FPS per camera** at 480 × 270. The two cameras averaged 29.99 FPS with inline JPEGs. The [original 20 FPS build](https://github.com/n00bly12-crypto/x500_live/tree/3307c72b9f72d9599884b9cd5a794716b4b7bf52) remains available by commit.
 
@@ -124,7 +130,7 @@ If both cameras stall, try **Flight** and check `grep GL_RENDERER ~/.gz/renderin
 
 ## Replay a sample flight
 
-1. Download [x500_live.html](x500_live.html) and the [synthetic 2 m hover log](docs/examples/synthetic-2m-hover.json). Use GitHub’s **Download raw file** button on each file page.
+1. Download [x500_live.html](system/x500_live.html) and the [synthetic 2 m hover log](docs/examples/synthetic-2m-hover.json). Use GitHub’s **Download raw file** button on each file page.
 2. Open the HTML in a browser, choose **Open Log**, and select the JSON file.
 3. Enable **2 m Hover Check** and use the timeline to inspect the climb, hover, and landing.
 
@@ -152,7 +158,7 @@ PX4’s **Offboard mode** lets the selected ROS 2 flight script send position ta
 
 The selected script owns the mission state machine. The included hover script checks that the X500 is on the ground, disarmed, and ready in Hold, then enters Offboard, arms, and climbs. It requests landing after five continuous seconds within the hover limits while airborne. It confirms landing and disarming, then restores Hold. Selecting a different script changes the mission sequence while the dashboard continues to observe PX4 telemetry and movement.
 
-See [the hover script](flight_hover.py), [the telemetry bridge](x500_live.py), and [the dashboard](x500_live.html) for the implementation.
+See [the hover script](flight_hover.py), [the telemetry bridge](system/x500_live.py), and [the dashboard](system/x500_live.html) for the implementation.
 
 ## Troubleshooting
 
@@ -167,9 +173,9 @@ See [the hover script](flight_hover.py), [the telemetry bridge](x500_live.py), a
 | Path | Role |
 | --- | --- |
 | [start_x500_live.cmd](start_x500_live.cmd) | Windows entry point for live mode. |
-| [x500_live.sh](x500_live.sh) | WSL supervisor for the DDS agent and Python bridge. |
-| [x500_live.py](x500_live.py) | ROS 2 telemetry bridge and local flight script launcher. |
-| [x500_live.html](x500_live.html) | Live dashboard and JSON replay viewer. |
+| [x500_live.sh](system/x500_live.sh) | WSL supervisor for the DDS agent and Python bridge. |
+| [x500_live.py](system/x500_live.py) | ROS 2 telemetry bridge and local flight script launcher. |
+| [x500_live.html](system/x500_live.html) | Live dashboard and JSON replay viewer. |
 | [flight_hover.py](flight_hover.py) | 2 m SITL hover exercise, including preflight and landing checks. |
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for the decisions and verification behind the current release.

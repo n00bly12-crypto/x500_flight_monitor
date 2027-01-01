@@ -4,7 +4,7 @@
 Use with a single simulator isolated from real flight controllers.
 No arguments or --check: read-only status check
 --preview          : Print planned coordinates without ROS
---fly-sitl         : Check readiness, take off, fly one square, and land
+--fly-sitl         : Check readiness, take off, fly the 4 m ArUco square, and land
 
 Runs without x500_hover.py or a separate flight node.
 """
@@ -16,8 +16,8 @@ import time
 from pathlib import Path
 
 HEIGHT = 2.0      # Climb relative to takeoff (m)
-SIDE = 2.0        # Side length (m)
-LEG_TIME = 5.0    # Setpoint travel time per side (s), excluding settling time
+SIDE = 4.0        # One ArUco grid cell (m)
+LEG_TIME = 10.0   # Setpoint travel time per side (s), excluding settling time
 PERIOD = 0.05
 HOLD, OFFBOARD, LAND = 4, 14, 18
 DISARMED, ARMED = 1, 2
@@ -54,7 +54,7 @@ def settled(p, goal):
 
 def simulator():
     require(COMMANDER.is_file(), f"Local PX4 SITL executable missing at {COMMANDER}.")
-    from sitl_guard import check_x500
+    from system.sitl_guard import check_x500
     check_x500()
 
 
@@ -226,7 +226,7 @@ class SquareFlight:
                 if airborne and (not i or dt >= LEG_TIME) and settled(p, end):
                     if stable is None:
                         stable = p.timestamp
-                    if p.timestamp-stable >= (5000000 if i in (0, 4) else 1000000):
+                    if p.timestamp-stable >= (5_000_000 if i in (0, 4) else 2_000_000):
                         print(label, "position and speed criteria met")
                         break
                 else:

@@ -4,6 +4,7 @@ export X500_SIM_OWNER="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 export GZ_PARTITION="x500_live_$(id -u)"
 
 cd -- "$(dirname -- "$0")"
+export PYTHONDONTWRITEBYTECODE=1
 port="${1:-8765}"
 if ! [[ "$port" =~ ^[0-9]{1,5}$ ]] || ((10#$port < 1024 || 10#$port > 65535)); then
     echo "Choose a monitor port between 1024 and 65535." >&2

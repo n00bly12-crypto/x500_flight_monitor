@@ -19,6 +19,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+SYSTEM_DIR = Path(__file__).resolve().parent
+BUNDLE_DIR = SYSTEM_DIR.parent
+# Standalone flights and the monitor share the guard in the top-level folder.
+sys.path.insert(1, str(BUNDLE_DIR))
+
 import sitl_guard
 import stop_x500_live
 
@@ -270,7 +275,7 @@ class FlightRunner:
         script = Path(directory.name) / name
         log = script.with_suffix(".log")
         env = dict(os.environ, PYTHONUTF8="1")
-        env["PYTHONPATH"] = os.pathsep.join(filter(None, (os.getcwd(), env.get("PYTHONPATH"))))
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(BUNDLE_DIR), str(SYSTEM_DIR), env.get("PYTHONPATH"))))
         try:
             script.write_bytes(source)
             with log.open("wb") as output:
@@ -281,7 +286,7 @@ class FlightRunner:
                     env["X500_SCENE_FD"] = str(child.fileno())
                     threading.Thread(target=sitl_guard.serve_check, args=(server,), daemon=True).start()
                     process = subprocess.Popen(
-                        [sys.executable, "-u", str(script), *argv], env=env,
+                        [sys.executable, "-u", str(script), *argv], env=env, cwd=BUNDLE_DIR,
                         pass_fds=(slot_fd, child.fileno()), stdin=subprocess.DEVNULL,
                         stdout=output, stderr=subprocess.STDOUT,
                     )
@@ -393,7 +398,7 @@ def make_handler(monitor, runner, port, cameras):
             except (BrokenPipeError, ConnectionResetError, TimeoutError):
                 return
 
-        def stream_video(self, view, after):
+        def stream_video(self, view, after, overlay):
             # Each record has a network-order length and two nanosecond clocks.
             # Grab only the latest frame after each write, never queue a backlog.
             self.close_connection = True
@@ -406,7 +411,7 @@ def make_handler(monitor, runner, port, cameras):
             self.connection.settimeout(1.5)
             try:
                 while True:
-                    frame = cameras.next_frame(view, after)
+                    frame = cameras.next_frame(view, after, overlay)
                     if not frame:
                         return
                     after, jpg, sim_ns = frame
@@ -420,7 +425,13 @@ def make_handler(monitor, runner, port, cameras):
                 return self.send_error(403)
             if url.path in ("/", "/x500_live.html", "/X500_Monitor.html"):
                 return self.reply(html, "text/html")
+            if url.path == "/vision":
+                if not cameras.survey:
+                    return self.json(dict(error=cameras.error or "Vision unavailable"), 503)
+                cameras.survey.new_run(monitor.run)
+                return self.json(cameras.survey.snapshot())
             if url.path in ("/camera/front", "/camera/down"):
+                overlay = parse_qs(url.query).get("overlay") == ["1"]
                 view = url.path.rsplit("/", 1)[1]
                 try:
                     after = int(parse_qs(url.query).get("after", ["0"])[0])
@@ -431,8 +442,8 @@ def make_handler(monitor, runner, port, cameras):
                 if parse_qs(url.query).get("stream") == ["1"]:
                     if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
                         return self.send_error(403)
-                    return self.stream_video(view, after)
-                frame = cameras.next_frame(view, after)
+                    return self.stream_video(view, after, overlay)
+                frame = cameras.next_frame(view, after, overlay)
                 if not frame:
                     self.send_response(204)
                     self.send_header("Cache-Control", "no-store")
@@ -482,6 +493,11 @@ def make_handler(monitor, runner, port, cameras):
             if (host not in hosts or self.headers.get("Origin") != f"http://{host}"
                     or not secrets.compare_digest(token, launch_token)):
                 return self.send_error(403)
+            if url.path == "/vision/reset":
+                if self.headers.get("Content-Length", "0") != "0" or not cameras.survey:
+                    return self.send_error(400)
+                cameras.survey.reset()
+                return self.json(cameras.survey.snapshot())
             if url.path == "/stop":
                 if self.headers.get("Content-Length", "0") != "0":
                     return self.send_error(400)
@@ -540,7 +556,7 @@ def main():
         print(json.dumps(convert(args.csv), separators=(",",":"), allow_nan=False))
         return
     monitor = Monitor()
-    cameras = Cameras()
+    cameras = Cameras(monitor)
     cameras.start()
     threading.Thread(target=sitl_guard.warm_scene, daemon=True).start()
     handler = make_handler(monitor, FlightRunner(monitor), args.port, cameras)

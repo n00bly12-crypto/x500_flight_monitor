@@ -4,7 +4,9 @@ import time
 
 
 class Cameras:
-    def __init__(self):
+    def __init__(self, monitor=None):
+        self.monitor = monitor
+        self.survey = None
         self.frames = {}
         lock = threading.Lock()
         self.demand = threading.Condition(lock)
@@ -19,9 +21,14 @@ class Cameras:
             import numpy as np
             from gz.transport13 import Node
             from gz.msgs10.image_pb2 import Image
+            from gz.msgs10.pose_v_pb2 import Pose_V
+            from survey import Survey, stamp
+            self.survey = Survey()
             cv2.setNumThreads(1)
             self.node = Node()
             self.callbacks = {}
+            self.pose_callback = self.survey.on_pose
+            self.node.subscribe(Pose_V, '/world/default/pose/info', self.pose_callback)
 
             def receiver(view):
                 def receive(msg):
@@ -40,11 +47,25 @@ class Cameras:
                     pixels = pixels[:, :msg.width*3].reshape(msg.height, msg.width, 3)
                     if kind == 'RGB_INT8':
                         pixels = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
-                    ok, jpg = cv2.imencode('.jpg', pixels, [cv2.IMWRITE_JPEG_QUALITY, 84])
+                    # Keep pristine JPEGs for independent observers; replay stores
+                    # annotations with the exact image that was analysed.
+                    options = [cv2.IMWRITE_JPEG_QUALITY, 84]
+                    ok, jpg = cv2.imencode('.jpg', pixels, options)
+                    if not ok:
+                        return
+                    raw_jpg = jpg.tobytes()
+                    try:
+                        overlay = self.survey.process(view, pixels, stamp(msg),
+                                                      self.monitor.run if self.monitor else 0)
+                        ok, jpg = cv2.imencode('.jpg', overlay, options)
+                    except Exception as exc:
+                        self.survey.error = str(exc)
+                        ok, jpg = True, None
                     if ok:
                         with self.ready[view]:
                             t = msg.header.stamp
-                            self.frames[view] = (time.monotonic_ns(), jpg.tobytes(), t.sec * 10**9 + t.nsec)
+                            self.frames[view] = (time.monotonic_ns(), raw_jpg, t.sec * 10**9 + t.nsec,
+                                                 jpg.tobytes() if jpg is not None else raw_jpg)
                             self.ready[view].notify_all()
                 return receive
 
@@ -76,11 +97,11 @@ class Cameras:
                         time.sleep(.25)
 
             threading.Thread(target=manage, daemon=True).start()
-        except (ImportError, RuntimeError, OSError) as exc:
+        except (ImportError, RuntimeError, OSError, AttributeError) as exc:
             self.error = str(exc)
             print('Camera backend unavailable:', exc)
 
-    def next_frame(self, view, after):
+    def next_frame(self, view, after, overlay=False):
         with self.ready[view]:
             now = time.monotonic()
             if self.until.get(view, 0) <= now:
@@ -90,5 +111,6 @@ class Cameras:
                 stamp = self.frames.get(view, (0,))[0]
                 return stamp != after and time.monotonic_ns() - stamp < 1_000_000_000
             if self.ready[view].wait_for(fresh, 1.0):
-                return self.frames[view]
+                seq, raw, sim, annotated = self.frames[view]
+                return seq, (annotated if overlay else raw), sim
         return None

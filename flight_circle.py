@@ -16,8 +16,9 @@ import time
 from pathlib import Path
 
 HEIGHT = 2.0      # 출발점 기준 상승량 (m)
-RADIUS = 2.0      # 원의 반지름 (m). 중심은 이륙점에서 동쪽으로 2 m.
-LAP = 24.0        # 한 바퀴 목표 시간 (시뮬레이션 초)
+HALF_GRID = 2.0   # 원의 중심은 출발점 기준 북쪽 2 m, 동쪽 2 m이다.
+RADIUS = math.hypot(HALF_GRID, HALF_GRID)
+LAP = 33.0        # 한 바퀴 목표 시간 (시뮬레이션 초)
 RAMP = 3.0        # 가속과 감속에 각각 사용하는 시간 (s)
 DWELL = 5.0       # 비행 전후 공중 정지 시간 (s)
 PERIOD = 0.05
@@ -36,7 +37,7 @@ def require(ok, why):
 
 def orbit(origin, elapsed):
     """Return NED position, velocity and lap fraction at PX4 time elapsed.
-    Start on the west edge, move north, then east, south and west.
+    Start at the southwest corner. Pass floor IDs 1, 3, 2, 4, 1.
     The cosine speed ramps join the cruise with zero acceleration.
     """
     x, y, z = origin
@@ -54,10 +55,10 @@ def orbit(origin, elapsed):
     fraction = distance/(LAP-RAMP)
     if elapsed > LAP/2:
         fraction = 1-fraction
-    theta = math.tau*fraction
+    theta = math.tau*fraction - math.pi/4
     v = RADIUS*math.tau*speed/(LAP-RAMP)
     sn, cs = math.sin(theta), math.cos(theta)
-    return ((x+RADIUS*sn, y+RADIUS*(1-cs), z-HEIGHT),
+    return ((x+HALF_GRID+RADIUS*sn, y+HALF_GRID-RADIUS*cs, z-HEIGHT),
             (v*cs, v*sn, 0.0), fraction)
 
 
@@ -69,7 +70,7 @@ def settled(p, goal):
 
 def simulator():
     require(COMMANDER.is_file(), f"로컬 PX4 SITL 실행 파일 없음: {COMMANDER}")
-    from sitl_guard import check_x500
+    from system.sitl_guard import check_x500
     check_x500()
 
 
@@ -180,7 +181,7 @@ class CircleFlight:
         s, p = self.state(), self.position()
         require(self.resets == (p.xy_reset_counter, p.z_reset_counter), "위치 추정 원점이 변경됐습니다.")
         x, y, z = self.origin
-        require(math.hypot(p.x-x, p.y-y-RADIUS) < RADIUS+0.8
+        require(math.hypot(p.x-x-HALF_GRID, p.y-y-HALF_GRID) < RADIUS+0.8
                 and -0.5 < z-p.z < HEIGHT+0.8, "계획한 비행 범위를 벗어났습니다.")
         stamp = self.node.get_clock().now().nanoseconds // 1000
         self.beat.publish(self.msg.OffboardControlMode(timestamp=stamp, position=True))
@@ -265,7 +266,7 @@ class CircleFlight:
                 phase = "orbit"
                 start = self.position().timestamp
                 deadline = CLOCK()+3*LAP+10
-                print(f"[2/3] 반지름 {RADIUS:g} m, 시계 방향 한 바퀴 ({LAP:g} s)")
+                print(f"[2/3] 반지름 {RADIUS:.2f} m, 시계 방향 한 바퀴 ({LAP:g} s)")
 
     def finish(self, attempted):
         if attempted:
@@ -316,8 +317,8 @@ def main():
     require(0 < RAMP < LAP/2 and RADIUS > 0 and HEIGHT > 0, "경로 설정 확인")
     if args.preview:
         print("Clockwise | time (s), north (m), east (m), height (m), speed (m/s)")
-        for i in range(13):
-            t = LAP*i/12
+        passes = [RAMP/2 + (LAP-RAMP)*i/4 for i in (1, 2, 3)]
+        for t in sorted(set([LAP*i/12 for i in range(13)] + passes)):
             (x,y,z), v, _ = orbit((0., 0., 0.), t)
             print(f"{t:5.1f}  {x:6.2f}  {y:6.2f}  {-z:5.2f}  {math.hypot(*v):5.2f}")
         return
