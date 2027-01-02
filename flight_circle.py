@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-HEIGHT = 2.0      # 출발점 기준 상승량 (m)
+HEIGHT = 4.0      # 출발점 기준 상승량 (m)
 HALF_GRID = 2.0   # 원의 중심은 출발점 기준 북쪽 2 m, 동쪽 2 m이다.
 RADIUS = math.hypot(HALF_GRID, HALF_GRID)
 LAP = 33.0        # 한 바퀴 목표 시간 (시뮬레이션 초)
@@ -225,7 +225,7 @@ class CircleFlight:
         airborne = False
         last = self.position().timestamp
         report = 0
-        print("[1/3] 2 m 이륙 및 안정화")
+        print(f"[1/3] {HEIGHT:g} m 이륙 및 안정화")
         while True:
             require(CLOCK() < deadline, f"{phase} 시간 초과")
             p = self.position()

@@ -287,6 +287,8 @@ The square takes 10 seconds per 4 m side with two-second intermediate stops. The
 
 We repositioned the Gazebo preview model over the four intersections, confirmed all four IDs and saw front ID 7. Returning to ID 1 kept the count at four. The screenshot shows this camera test without PX4 telemetry. End-to-end automated flight and a new FPS benchmark remain unverified.
 
+On the main branch, both routes now target 4 m above takeoff. Use flight_square.py for the grid exercise. The duplicate grid launcher was removed. The separate hover exercise remains at 2 m. We verified all four floor IDs by placing the Gazebo preview model over the intersections at 4 m. This test did not run a PX4 flight.
+
 ### v0.7.0 screenshots
 
 This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.

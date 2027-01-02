@@ -14,7 +14,7 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 
 Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. Upright ID 7 checks the front camera separately. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
 
-The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 2 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
+The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 4 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
 
 ### v0.7.0 screenshots
 

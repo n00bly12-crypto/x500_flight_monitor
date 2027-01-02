@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-HEIGHT = 2.0      # Climb relative to takeoff (m)
+HEIGHT = 4.0      # Climb relative to takeoff (m)
 SIDE = 4.0        # One ArUco grid cell (m)
 LEG_TIME = 10.0   # Setpoint travel time per side (s), excluding settling time
 PERIOD = 0.05

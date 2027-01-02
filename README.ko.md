@@ -14,7 +14,7 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 
 **Stacked**를 선택하면 전방과 하방 영상을 동시에 분석합니다. **ArUco survey**에서 바닥 ID 1~4를 확인하세요. 전방 확인용 ID 7은 집계에서 제외됩니다. **Expand**를 누르면 [전체 배치도](docs/ArUco_field.svg)와 좌표를 볼 수 있습니다.
 
-[사각 비행](flight_square.py)과 [원형 비행](flight_circle.py)은 2 m 고도에서 같은 네 지점을 지납니다. 마커 검출은 관찰용이며 비행은 PX4 위치 제어를 사용합니다. [v0.7.0 개발 기록](DEVELOPMENT.ko.md#aruco-07)에서 시험 범위와 화면 변경 사항을 확인하세요.
+[사각 비행](flight_square.py)과 [원형 비행](flight_circle.py)은 4 m 고도에서 같은 네 지점을 지납니다. 마커 검출은 관찰용이며 비행은 PX4 위치 제어를 사용합니다. [v0.7.0 개발 기록](DEVELOPMENT.ko.md#aruco-07)에서 시험 범위와 화면 변경 사항을 확인하세요.
 
 ### v0.7.0 화면
 
