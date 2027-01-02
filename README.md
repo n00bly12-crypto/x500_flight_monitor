@@ -14,6 +14,26 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 
 Front and Down show camera-to-marker range in meters. X points right, Y down and Z forward in each camera. E and N are field coordinates in meters. Floor range uses the camera ray and simulated floor height with a synchronized pose. The upright marker and frames without pose use known square size (0.70 m upright, 0.50 m floor). Field coordinates wait for pose. Pixel centers remain on the video.
 
+### Reading metric coordinates
+
+The camera center is the origin. X points right, Y down in the image and Z forward through the lens. All three are in meters.
+
+![A camera points straight down. Depth is 4 m and horizontal offset is 1 m, giving a 4.12 m range.](docs/marker-distance.svg)
+
+For a camera pointing straight down at level ground, **R** is the horizontal offset and **Z** is the camera height above the marker plane. **D** is the range shown beside the marker ID.
+
+$$
+R = \sqrt{X^2 + Y^2} = \sqrt{0.60^2 + 0.80^2} = 1.00\,\mathrm{m}
+$$
+
+$$
+D = \sqrt{X^2 + Y^2 + Z^2} = \sqrt{1^2 + 4^2} = \sqrt{17}\,\mathrm{m} \approx 4.12\,\mathrm{m}
+$$
+
+At (X, Y, Z) = (0.60, 0.80, 4.00) m, the marker is **1 m off center** even though the range is **4.12 m**. For alignment, use R and the signs of X and Y. If the camera tilts, transform the coordinates into the ground frame before interpreting horizontal distance or height.
+
+In X500 Live, the downward camera sits 0.137 m below the vehicle origin. With a level vehicle origin at field Z = 4.000 m and a marker plane at 0.017 m, camera depth is **3.846 m**. Field E and N are map coordinates.
+
 Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. Upright ID 7 checks the front camera separately. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
 
 The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 4 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
