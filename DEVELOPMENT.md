@@ -285,7 +285,7 @@ The [plain field](docs/ArUco_field.svg) has a 4 m grid, four floor markers and t
 
 The square takes 10 seconds per 4 m side with two-second intermediate stops. The 33-second circle has a 2.83 m radius and a center 2 m north and 2 m east of launch. Both target IDs 1, 3, 2, 4, 1 in sequence. Flight scripts remain at the root and the [shared guard](system/sitl_guard.py) moved into system.
 
-In the earlier ID 7 scene, we repositioned the Gazebo preview model over the four intersections, confirmed all four IDs and saw front ID 7. Returning to ID 1 kept the count at four. The screenshot shows this camera test without PX4 telemetry. End-to-end automated flight and a new FPS benchmark remain unverified.
+In the earlier ID 7 scene, we repositioned the Gazebo preview model over the four intersections, confirmed all four IDs and saw front ID 7. Returning to ID 1 kept the count at four. End-to-end automated flight and a new FPS benchmark remain unverified.
 
 On the main branch, both routes now target 4 m above takeoff. Use flight_square.py for the grid exercise. The duplicate grid launcher was removed. The separate hover exercise remains at 2 m. We verified all four floor IDs by placing the Gazebo preview model over the intersections at 4 m. This test did not run a PX4 flight.
 
@@ -300,13 +300,3 @@ On the main branch, both routes now target 4 m above takeoff. Use flight_square.
 - Two west-facing 70 cm markers replace ID 7 at the cell center (E 6 m, N −2 m). ID 5 is centered 2 m above ground and ID 6 at 4 m. A standalone Gazebo test detected both in the same front frame. They share the **5/6** map label because their horizontal coordinates coincide. Only floor IDs 1–4 count toward survey completion.
 
 **Synchronization with [X500 Vision v0.1.0](https://github.com/n00bly12-crypto/x500_vision/blob/main/DEVELOPMENT.md).** The main branch now includes the dashboard, field generator, observer and camera settings shown above. The original v0.7.0 tag is unchanged. Live defines marker geometry. Vision stores physical camera calibration. In a synthetic 3 m test for both camera views, both programs recovered the expected range for IDs 1–6 within 1 mm and skipped ID 7 in field mode. This checks scale consistency only. The earlier 480 × 270 benchmarks do not establish performance at 640 × 480.
-
-### Earlier v0.7.0 screenshots · ID 7 layout
-
-This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
-
-![Dashboard showing ID 7 ahead and ID 1 below](docs/screenshots/dashboard-v070.png)
-
-![Expanded map with four confirmed floor markers and the upright target](docs/screenshots/top-view-v070.png)
-
-![Detection and loss events with simulation times and estimated positions](docs/screenshots/history-v070.png)
