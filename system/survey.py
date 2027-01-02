@@ -6,7 +6,7 @@ import time
 
 import cv2 as cv
 import numpy as np
-from field_tags import dictionary, FLOOR_IDS, HFOV, OFFSETS, TAG_Z
+from field_tags import dictionary, FLOOR_IDS, UPRIGHT_HEIGHTS, HFOV, OFFSETS, TAG_Z
 
 
 def stamp(msg):
@@ -22,7 +22,7 @@ def center(corners):
 
 def project(view, tag, points, pixel, shape, pose):
     """Return camera XYZ and slant range in metres, plus field EN when located."""
-    if tag not in (*FLOOR_IDS, 7):
+    if tag not in (*FLOOR_IDS, *UPRIGHT_HEIGHTS):
         return {}
     h, w = shape[:2]
     f = w * .5 / math.tan(HFOV[view] / 2)
@@ -36,7 +36,7 @@ def project(view, tag, points, pixel, shape, pose):
         source = 'floor'
     else:
         # Upright target or no synchronized pose. Use the physical black square.
-        a = .35 if tag == 7 else .25
+        a = .35 if tag in UPRIGHT_HEIGHTS else .25
         K = np.array([[f,0,(w-1)/2],[0,f,(h-1)/2],[0,0,1.]])
         square = np.float64([[-a,a,0],[a,a,0],[a,-a,0],[-a,-a,0]])
         ok, _, trans = cv.solvePnP(square, points.astype(float), K, None,

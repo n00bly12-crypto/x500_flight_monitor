@@ -12,7 +12,9 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 
 ## Survey ArUco markers
 
-Front and Down show camera-to-marker range in meters. X points right, Y down and Z forward in each camera. E and N are field coordinates in meters. Floor range uses the camera ray and simulated floor height with a synchronized pose. The upright marker and frames without pose use known square size (0.70 m upright, 0.50 m floor). Field coordinates wait for pose. Pixel centers remain on the video.
+**X500 Vision default camera model** — Both cameras use 640 × 480, 65° horizontal FOV and a 30 FPS target. This matches Vision’s estimated 4:3 profile without a measured webcam calibration. The pinhole model assumes zero distortion, a focal length of about 502.3 px and a principal point at (319.5, 239.5). Mounts and field marker sizes are unchanged. The 480 × 270 benchmarks refer to earlier builds.
+
+Front and Down show camera-to-marker range in meters. X points right, Y down and Z forward in each camera. E and N are field coordinates in meters. Floor range uses the camera ray and simulated floor height with a synchronized pose. The upright markers and frames without pose use known square size (0.70 m upright, 0.50 m floor). Field coordinates wait for pose. Pixel centers remain on the video.
 
 ### Reading metric coordinates
 
@@ -34,13 +36,19 @@ At (X, Y, Z) = (0.60, 0.80, 4.00) m, the marker is **1 m off center** even thoug
 
 In X500 Live, the downward camera sits 0.137 m below the vehicle origin. With a level vehicle origin at field Z = 4.000 m and a marker plane at 0.017 m, camera depth is **3.846 m**. Field E and N are map coordinates.
 
-Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. Upright ID 7 checks the front camera separately. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
+Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. West-facing IDs 5 and 6 share the grid center at E 6 m, N −2 m. Their centers are 2 m and 4 m above ground respectively. Neither counts toward the floor survey. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
 
 The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 4 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
 
 ### v0.7.0 screenshots
 
-This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
+![Front camera showing ID 6 above ID 5, downward camera showing ID 1, and the shared 5/6 position on the survey map.](docs/screenshots/dashboard-v070-56.png)
+
+Offline preview using Gazebo stills. For a physical webcam, use [X500 Vision](https://github.com/n00bly12-crypto/x500_vision/blob/main/README.md) with `--field` and the correct physical marker sizes.
+
+### Earlier v0.7.0 screenshots · ID 7 layout
+
+This earlier ID 7 camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
 
 ![Dashboard showing ID 7 ahead and ID 1 below](docs/screenshots/dashboard-v070.png)
 

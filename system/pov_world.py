@@ -1,7 +1,7 @@
 """Prepare a private Gazebo resource overlay. Never edit the PX4 checkout."""
 from pathlib import Path
 import math
-from field_tags import practice_field, HFOV, OFFSETS
+from field_tags import practice_field, HFOV, OFFSETS, IMAGE_WIDTH, IMAGE_HEIGHT
 import sys
 import xml.etree.ElementTree as ET
 
@@ -50,7 +50,7 @@ def prepare(folder, preview=False):
             <always_on>false</always_on><update_rate>30</update_rate>
             <camera><horizontal_fov>{HFOV[view]}</horizontal_fov>
               <visibility_mask>32767</visibility_mask>
-              <image><width>480</width><height>270</height><format>R8G8B8</format></image>
+              <image><width>{IMAGE_WIDTH}</width><height>{IMAGE_HEIGHT}</height><format>R8G8B8</format></image>
               <clip><near>0.025</near><far>350</far></clip>
             </camera></sensor>"""))
     vehicle.write(model / 'model.sdf')
