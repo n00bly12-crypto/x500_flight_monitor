@@ -16,6 +16,24 @@ Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor
 
 The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 2 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
 
+### v0.7.0 screenshots
+
+This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
+
+![Dashboard showing ID 7 ahead and ID 1 below](docs/screenshots/dashboard-v070.png)
+
+<details><summary>Expanded map with four confirmed floor markers and the upright target</summary>
+
+![Expanded map with four confirmed floor markers and the upright target](docs/screenshots/top-view-v070.png)
+
+</details>
+
+<details><summary>Detection and loss events with simulation times and estimated positions</summary>
+
+![Detection and loss events with simulation times and estimated positions](docs/screenshots/history-v070.png)
+
+</details>
+
 ## Run live
 
 Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.

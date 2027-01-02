@@ -16,6 +16,24 @@ Windows에서 PX4 X500 모의 비행을 실행하고 전방·하방 Gazebo 카�
 
 [사각 비행](flight_square.py)과 [원형 비행](flight_circle.py)은 2 m 고도에서 같은 네 지점을 지납니다. 마커 검출은 관찰용이며 비행은 PX4 위치 제어를 사용합니다. [v0.7.0 개발 기록](DEVELOPMENT.ko.md#aruco-07)에서 시험 범위와 화면 변경 사항을 확인하세요.
 
+### v0.7.0 화면
+
+Gazebo 카메라만 실행한 시험입니다. PX4를 연결하지 않아 비행 정보 대기 메시지가 표시됩니다.
+
+![전방 ID 7과 하방 ID 1을 동시에 검출한 대시보드](docs/screenshots/dashboard-v070.png)
+
+<details><summary>확인한 바닥 마커 네 개와 전방 표지의 위치</summary>
+
+![확인한 바닥 마커 네 개와 전방 표지의 위치](docs/screenshots/top-view-v070.png)
+
+</details>
+
+<details><summary>검출 및 시야 이탈 시각과 추정 좌표</summary>
+
+![검출 및 시야 이탈 시각과 추정 좌표](docs/screenshots/history-v070.png)
+
+</details>
+
 ## 실시간 모니터 실행
 
 실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. **처음이라면** [시뮬레이션 작동 원리](#시뮬레이션-작동-원리)와 [실행 환경 점검](#실행-환경-점검)을 먼저 읽어 보세요. 실행 도구는 이미 설치된 프로그램을 시작합니다. 저장소를 복제해도 필요한 프로그램이 자동으로 설치되지는 않습니다. [오프라인 재생](#샘플-비행-재생)에는 브라우저, HTML 파일, JSON 로그만 있으면 됩니다.

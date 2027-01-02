@@ -287,4 +287,12 @@ R2에서 화면이 118.3 ms 멈춘 구간 전후로 서버 쓰기 간격은 최�
 
 Gazebo 미리보기에서 모델을 각 교차점으로 옮겨 4개 ID와 전방 ID 7을 확인했습니다. 출발점 재방문 시 중복 집계가 없었습니다. 아래 화면은 PX4 비행 전의 카메라 시험입니다. 전체 자동 비행과 새 버전의 FPS 측정은 남아 있습니다.
 
-![Gazebo ArUco preview](docs/screenshots/aruco-v070.png)
+### v0.7.0 화면
+
+Gazebo 카메라만 실행한 시험입니다. PX4를 연결하지 않아 비행 정보 대기 메시지가 표시됩니다.
+
+![전방 ID 7과 하방 ID 1을 동시에 검출한 대시보드](docs/screenshots/dashboard-v070.png)
+
+![확인한 바닥 마커 네 개와 전방 표지의 위치](docs/screenshots/top-view-v070.png)
+
+![검출 및 시야 이탈 시각과 추정 좌표](docs/screenshots/history-v070.png)

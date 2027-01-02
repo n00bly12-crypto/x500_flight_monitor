@@ -287,4 +287,12 @@ The square takes 10 seconds per 4 m side with two-second intermediate stops. The
 
 We repositioned the Gazebo preview model over the four intersections, confirmed all four IDs and saw front ID 7. Returning to ID 1 kept the count at four. The screenshot shows this camera test without PX4 telemetry. End-to-end automated flight and a new FPS benchmark remain unverified.
 
-![Gazebo ArUco preview](docs/screenshots/aruco-v070.png)
+### v0.7.0 screenshots
+
+This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
+
+![Dashboard showing ID 7 ahead and ID 1 below](docs/screenshots/dashboard-v070.png)
+
+![Expanded map with four confirmed floor markers and the upright target](docs/screenshots/top-view-v070.png)
+
+![Detection and loss events with simulation times and estimated positions](docs/screenshots/history-v070.png)
