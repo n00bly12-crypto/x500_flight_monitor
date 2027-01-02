@@ -46,24 +46,6 @@ The [square](flight_square.py) and [circle](flight_circle.py) pass over the same
 
 Offline preview using Gazebo stills. For a physical webcam, use [X500 Vision](https://github.com/n00bly12-crypto/x500_vision/blob/main/README.md) with `--field` and the correct physical marker sizes.
 
-### Earlier v0.7.0 screenshots · ID 7 layout
-
-This earlier ID 7 camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
-
-![Dashboard showing ID 7 ahead and ID 1 below](docs/screenshots/dashboard-v070.png)
-
-<details><summary>Expanded map with four confirmed floor markers and the upright target</summary>
-
-![Expanded map with four confirmed floor markers and the upright target](docs/screenshots/top-view-v070.png)
-
-</details>
-
-<details><summary>Detection and loss events with simulation times and estimated positions</summary>
-
-![Detection and loss events with simulation times and estimated positions](docs/screenshots/history-v070.png)
-
-</details>
-
 ## Run live
 
 Use an isolated simulator with no real flight controller connected. **First time here?** Read [How the simulation works](#how-the-simulation-works) and [Check your environment](#check-your-environment). The launcher starts installed components. Cloning X500 Live alone does not install them. For [offline replay](#replay-a-sample-flight), a browser, the HTML file and a JSON log are enough.

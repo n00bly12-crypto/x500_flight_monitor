@@ -46,24 +46,6 @@ X500 Live의 하방 카메라는 기체 원점보다 0.137 m 아래에 있습니
 
 Gazebo 정지 영상으로 만든 오프라인 미리보기입니다. 실제 웹캠에서는 마커 크기를 확인한 뒤 [X500 Vision](https://github.com/n00bly12-crypto/x500_vision/blob/main/README.ko.md)의 `--field` 옵션을 사용하세요.
 
-### 이전 v0.7.0 화면 · ID 7 배치
-
-기존 ID 7 배치에서 Gazebo 카메라만 실행한 시험입니다. PX4를 연결하지 않아 비행 정보 대기 메시지가 표시됩니다.
-
-![전방 ID 7과 하방 ID 1을 동시에 검출한 대시보드](docs/screenshots/dashboard-v070.png)
-
-<details><summary>확인한 바닥 마커 네 개와 전방 표지의 위치</summary>
-
-![확인한 바닥 마커 네 개와 전방 표지의 위치](docs/screenshots/top-view-v070.png)
-
-</details>
-
-<details><summary>검출 및 시야 이탈 시각과 추정 좌표</summary>
-
-![검출 및 시야 이탈 시각과 추정 좌표](docs/screenshots/history-v070.png)
-
-</details>
-
 ## 실시간 모니터 실행
 
 실제 비행 제어기를 연결하지 않은 독립된 SITL 환경에서 사용하세요. **처음이라면** [시뮬레이션 작동 원리](#시뮬레이션-작동-원리)와 [실행 환경 점검](#실행-환경-점검)을 먼저 읽어 보세요. 실행 도구는 이미 설치된 프로그램을 시작합니다. 저장소를 복제해도 필요한 프로그램이 자동으로 설치되지는 않습니다. [오프라인 재생](#샘플-비행-재생)에는 브라우저, HTML 파일, JSON 로그만 있으면 됩니다.
