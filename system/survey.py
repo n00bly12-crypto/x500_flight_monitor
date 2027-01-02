@@ -21,32 +21,38 @@ def center(corners):
 
 
 def project(view, tag, points, pixel, shape, pose):
-    """Project a pixel ray from the camera mount into Gazebo ENU, in metres."""
-    if pose is None or tag not in (*FLOOR_IDS, 7):
-        return None
-    _, origin, rotation = pose
+    """Return camera XYZ and slant range in metres, plus field EN when located."""
+    if tag not in (*FLOOR_IDS, 7):
+        return {}
     h, w = shape[:2]
     f = w * .5 / math.tan(HFOV[view] / 2)
     u, v = (pixel - [(w-1)/2, (h-1)/2]) / f
-    # Camera optics +right, +down, +forward to Gazebo body +front, +left, +up.
-    ray = rotation @ ([1, -u, -v] if view == 'front' else [-v, -u, -1])
-    base = origin + rotation @ OFFSETS[view]
-    if tag == 7:
+    if pose is not None:
+        _, origin, rotation = pose
+        ray = rotation @ ([1, -u, -v] if view == 'front' else [-v, -u, -1])
+        base = origin + rotation @ OFFSETS[view]
+    if tag in FLOOR_IDS and pose is not None and ray[2] < -.07:
+        depth = (TAG_Z - base[2]) / ray[2]
+        source = 'floor'
+    else:
+        # Upright target or no synchronized pose. Use the physical black square.
+        a = .35 if tag == 7 else .25
         K = np.array([[f,0,(w-1)/2],[0,f,(h-1)/2],[0,0,1.]])
-        square = np.float64([[-.35,.35,0],[.35,.35,0],[.35,-.35,0],[-.35,-.35,0]])
+        square = np.float64([[-a,a,0],[a,a,0],[a,-a,0],[-a,-a,0]])
         ok, _, trans = cv.solvePnP(square, points.astype(float), K, None,
                                    flags=cv.SOLVEPNP_IPPE_SQUARE)
         if not ok:
-            return None
+            return {}
         depth = float(trans[2,0])
-    else:
-        if ray[2] >= -.07:
-            return None
-        depth = (TAG_Z - base[2]) / ray[2]
+        source = 'square'
     if not 0 < depth < 30:
-        return None
-    enu = base + depth * ray
-    return [round(float(n), 3) for n in enu[:2]]
+        return {}
+    xyz = depth * np.array([u,v,1.])
+    result = dict(distance_m=round(float(np.linalg.norm(xyz)),3),
+                  xyz_m=xyz.round(3).tolist(), source=source)
+    if pose is not None:
+        result['en'] = (base + depth * ray)[:2].round(3).tolist()
+    return result
 
 
 def grid(image, canvas):
@@ -95,13 +101,15 @@ def grid(image, canvas):
     return result
 
 
-def annotate(frame, tag, corners, pixel):
+def annotate(frame, tag, corners, pixel, distance=None):
     x,y = (int(v+.5) for v in pixel)
     pts = np.rint(corners).astype(np.int32)
     cv.polylines(frame,[pts],True,(0,0,0),4,cv.LINE_AA)
     cv.polylines(frame,[pts],True,(88,245,114),2,cv.LINE_AA)
     cv.drawMarker(frame,(x,y),(0,48,249),cv.MARKER_CROSS,13,2)
     label = f'ID {tag}  ({x}, {y})'
+    if distance is not None:
+        label = f'ID {tag}  {distance:.2f} m  ({x}, {y})'
     font = cv.FONT_HERSHEY_SIMPLEX
     width = cv.getTextSize(label,font,.44,1)[0][0]+10
     left = max(0,min(frame.shape[1]-width,x-width//2))
@@ -170,9 +178,10 @@ class Survey:
                     pixel = center(pts)
                 except np.linalg.LinAlgError:
                     continue
-                en = project(view,tag,pts,pixel,image.shape,pose)
-                marks.append(dict(id=tag,px=np.round(pixel,1).tolist(),en=en,corners=pts.tolist()))
-                annotate(overlay,tag,pts,pixel)
+                mark = dict(id=tag,px=np.round(pixel,1).tolist(),en=None,corners=pts.tolist())
+                mark.update(project(view,tag,pts,pixel,image.shape,pose))
+                marks.append(mark)
+                annotate(overlay,tag,pts,pixel,mark.get('distance_m'))
         with self.lock:
             if run==self.run:
                 self.record(view,t,marks,cues,pose is not None)

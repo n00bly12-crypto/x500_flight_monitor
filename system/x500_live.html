@@ -254,6 +254,7 @@ h1 small {font-weight:400;vertical-align:middle}
 .srow {display:grid;grid-template-columns:3.4rem 1fr;padding:.14rem 0;border-top:1px solid #eee}
 #survey .sub {font-size:.77rem;line-height:1.3}
 @media(min-width:610px) and (max-width:1099px){#surveyBody{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1rem}}
+#frontTags,#downTags {white-space:pre-line;font-variant-numeric:tabular-nums;line-height:1.45}
 .srow span {overflow-wrap:anywhere}
 #surveyNote {margin:.4rem 0}
 #surveyNote:empty {display:none}
@@ -404,8 +405,8 @@ h1 small {font-weight:400;vertical-align:middle}
 <p class="sub" id="fieldKey">Reference layout. Live flight appears in amber and confirmed floor IDs turn green.</p>
 </div><div>
  <div id="remaining">Waiting for the simulation</div>
- <div class="srow"><b>Front</b><span id="frontTags">—</span></div>
- <div class="srow"><b>Down</b><span id="downTags">—</span></div>
+ <div class="srow"><b>Front</b><span title="Camera X right, Y down, Z forward. Field E east, N north." id="frontTags">—</span></div>
+ <div class="srow"><b>Down</b><span title="Camera X right, Y down, Z forward. Field E east, N north." id="downTags">—</span></div>
  <div class="srow"><b>Grid</b><span id="gridCue">—</span></div>
  <p class="sub" id="surveyNote"></p>
 </div></div>
@@ -1288,7 +1289,13 @@ function surveyDisplay(d){
  setLabel('remaining',d.remaining.length?'Remaining '+d.remaining.join(', '):'All four IDs confirmed');
  for(const v of ['front','down']){
   const cam=d.cameras[v];
-  setLabel(v+'Tags',!cam?'No live frame':cam.markers.map(m=>'ID '+m.id+' ('+m.px.map(Math.round).join(', ')+')').join(' / ')||'No marker')
+  setLabel(v+'Tags',!cam?'No live frame':cam.markers.map(m=>{
+   const range=Number.isFinite(m.distance_m)?m.distance_m.toFixed(2)+' m':'Range unavailable';
+   const field=m.en?'E '+signed(m.en[0])+'  N '+signed(m.en[1])+' m':'Field pending';
+   const pixel=m.px.map(Math.round).join(', ')+' px';
+   const xyz=m.xyz_m?'X '+signed(m.xyz_m[0])+'  Y '+signed(m.xyz_m[1])+'  Z '+m.xyz_m[2].toFixed(2)+' m':pixel;
+   return 'ID '+m.id+' · '+range+' · '+field+'\n'+xyz
+  }).join('\n')||'No marker')
  }
  const cue=d.cameras.down?.grid;
  setLabel('gridCue',!cue?'No line':(cue.offset_px===null?'Cross line':
@@ -1309,6 +1316,7 @@ function surveyDisplay(d){
    const li=document.createElement('li'), sub=document.createElement('small');
    li.textContent=e.time.toFixed(2)+' s  '+e.view+'  '+e.event+'  #'+e.id;
    sub.textContent=(e.event==='Lost'?'Last ':'')+(e.en?'E '+signed(e.en[0])+'  N '+signed(e.en[1])+' m':'Position unavailable');
+   if(Number.isFinite(e.distance_m))sub.textContent=e.distance_m.toFixed(2)+' m · '+sub.textContent;
    li.append(sub);frag.append(li)
   }
   $('tagEvents').replaceChildren(frag)

@@ -12,6 +12,8 @@ Fly a simulated PX4 X500 from Windows. The browser shows live front and downward
 
 ## Survey ArUco markers
 
+Front and Down show camera-to-marker range in meters. X points right, Y down and Z forward in each camera. E and N are field coordinates in meters. Floor range uses the camera ray and simulated floor height with a synchronized pose. The upright marker and frames without pose use known square size (0.70 m upright, 0.50 m floor). Field coordinates wait for pose. Pixel centers remain on the video.
+
 Choose **Stacked** to process both Gazebo cameras. **ArUco survey** counts floor IDs 1–4. Upright ID 7 checks the front camera separately. Select **Expand** to see the [field layout](docs/ArUco_field.svg) and coordinates.
 
 The [square](flight_square.py) and [circle](flight_circle.py) pass over the same four waypoints at 4 m. PX4 position control flies the route. Detection is observational. See the [v0.7.0 development log](DEVELOPMENT.md#aruco-07) for UI changes and test coverage.
