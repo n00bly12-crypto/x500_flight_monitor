@@ -289,7 +289,17 @@ We repositioned the Gazebo preview model over the four intersections, confirmed 
 
 On the main branch, both routes now target 4 m above takeoff. Use flight_square.py for the grid exercise. The duplicate grid launcher was removed. The separate hover exercise remains at 2 m. We verified all four floor IDs by placing the Gazebo preview model over the intersections at 4 m. This test did not run a PX4 flight.
 
-### v0.7.0 screenshots
+### v0.7.0 local UI update · 640 × 480 cameras and stacked markers
+
+![Front camera showing ID 6 above ID 5, downward camera showing ID 1, and the shared 5/6 position on the survey map.](docs/screenshots/dashboard-v070-56.png)
+
+**Offline preview** of the local development build using stills captured in Gazebo. The flight plots and live detection list are idle because this preview has no live PX4 or camera connection. This commit adds the screenshot and log only.
+
+- The left column stacks the front and downward feeds. The center column stacks 3D Flight Path, Horizontal Track and ArUco survey. Flight Script and Marker Detection share the right column.
+- Both cameras use X500 Vision’s estimated 640 × 480 profile with a 65° horizontal field of view. No measured webcam calibration was applied.
+- Two west-facing 70 cm markers replace ID 7 at the cell center (E 6 m, N −2 m). ID 5 is centered 2 m above ground and ID 6 at 4 m. A standalone Gazebo test detected both in the same front frame. They share the **5/6** map label because their horizontal coordinates coincide. Only floor IDs 1–4 count toward survey completion.
+
+### Earlier v0.7.0 screenshots · ID 7 layout
 
 This camera-only Gazebo preview ran without PX4, so the dashboard shows a telemetry warning.
 
